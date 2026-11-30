@@ -1,0 +1,39 @@
+{
+  "firestore": {
+    "rules": "firebase/firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "dayflow-b7449",
+          "appId": "1:285491595834:android:c3e34ed91d90f66d884303",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "dayflow-b7449",
+          "configurations": {
+            "android": "1:285491595834:android:c3e34ed91d90f66d884303",
+            "web": "1:285491595834:web:e3844b461d10a4c8884303"
+          }
+        }
+      }
+    }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "disallowLegacyRuntimeConfig": true,
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ]
+    }
+  ]
+}

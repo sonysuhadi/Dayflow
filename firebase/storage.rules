@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return signedIn()
+        && firestore.exists(/databases/(default)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isConversationMember(conversationId) {
+      return signedIn()
+        && firestore.exists(/databases/(default)/documents/conversations/$(conversationId)/members/$(request.auth.uid));
+    }
+
+    match /users/{uid}/private/{fileId} {
+      allow read, write: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.size < 20 * 1024 * 1024;
+    }
+
+    match /workspaces/{workspaceId}/files/{fileId} {
+      allow read: if isWorkspaceMember(workspaceId);
+      allow create, update: if isWorkspaceMember(workspaceId)
+        && request.resource.size < 20 * 1024 * 1024;
+      allow delete: if isWorkspaceMember(workspaceId);
+    }
+
+    match /conversations/{conversationId}/attachments/{fileId} {
+      allow read: if isConversationMember(conversationId);
+      allow create: if isConversationMember(conversationId)
+        && request.resource.size < 20 * 1024 * 1024;
+      allow update, delete: if false;
+    }
+  }
+}

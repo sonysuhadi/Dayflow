@@ -1,0 +1,33 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Tahap 1: setiap pengguna hanya dapat membaca dan mengubah dokumen profilnya.
+    match /users/{uid} {
+      allow read: if isSelf(uid);
+      allow create: if isSelf(uid)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if isSelf(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email;
+      allow delete: if false;
+
+      // Subcollection pribadi; aturan tiap fitur akan diperketat saat modul dibuat.
+      match /{subcollection}/{docId} {
+        allow read, write: if isSelf(uid);
+      }
+    }
+
+    // Workspace, chat, invitation, dan notification rules akan diaktifkan
+    // bersama Cloud Functions setelah modul kolaborasi selesai.
+  }
+}

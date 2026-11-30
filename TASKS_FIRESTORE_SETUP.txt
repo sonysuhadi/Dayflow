@@ -1,0 +1,40 @@
+DAYFLOW - TASK MANAGEMENT FIRESTORE
+
+1. Pastikan Firebase Authentication Google sudah berhasil dan pengguna sudah login.
+2. Pastikan Cloud Firestore Database sudah dibuat di Firebase Console.
+3. Deploy rules dari folder project:
+   firebase use dayflow-b7449
+   firebase deploy --only firestore:rules
+   (Ganti dayflow-b7449 jika Project ID Firebase yang benar berbeda.)
+4. Jalankan:
+   flutter clean
+   flutter pub get
+   flutter run
+
+Task disimpan di:
+users/{uid}/tasks/{taskId}
+
+Field:
+- title: String
+- description: String
+- category: String (Personal, Academic, Work, Other)
+- priority: String (Low, Medium, High)
+- isCompleted: Boolean
+- dueDate: Timestamp atau null
+- createdAt: Timestamp
+- updatedAt: Timestamp
+
+Fitur yang sudah diimplementasikan:
+- Create task
+- Realtime list (Firestore snapshots)
+- Edit task
+- Delete task dengan konfirmasi
+- Mark complete / incomplete
+- Filter All / Active / Completed
+- Category, priority, due date, description
+- Task disimpan di subcollection user yang sedang login
+
+Catatan:
+- Firestore Rules pada firebase/firestore.rules membatasi akses subcollection berdasarkan UID pemilik.
+- Uji rules sebelum produksi. Jangan menggunakan Test mode.
+- Modul lain seperti kalender, FileVault, workspace, chat, habit, dan notifikasi belum diintegrasikan ke backend pada paket tahap ini.

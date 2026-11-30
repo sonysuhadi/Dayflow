@@ -1,0 +1,17 @@
+Android setup notes
+===================
+
+The package name is determined by the Android application created by Flutter.
+Before connecting Firebase, choose your final applicationId, for example:
+com.sonysuhadi.dayflow
+
+Then register exactly the same Android package name in Firebase Console.
+
+Run:
+flutter create .
+flutter pub get
+flutter run
+
+This package contains the lib/ source and project configuration. Flutter's
+generated android/, gradle wrapper, and platform files are created by
+`flutter create .` on your machine.

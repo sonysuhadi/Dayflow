@@ -1,0 +1,47 @@
+DAYFLOW - FIREBASE + GOOGLE SIGN-IN (ANDROID)
+
+1. Pastikan package name Android adalah:
+   com.sonysuhadi.dayflow
+
+2. Buat project di https://console.firebase.google.com/ lalu tambahkan Android app
+   dengan package name di atas.
+
+3. Firebase Console > Authentication > Sign-in method > Google > Enable > Save.
+   Isi support email jika diminta.
+
+4. Firebase Console > Project settings > General > Your apps > Android app.
+   Tambahkan SHA certificate fingerprints (SHA-1 dan SHA-256).
+
+   Untuk mendapatkan SHA-1/SHA-256 debug di Windows, dari folder project jalankan:
+   cd android
+   .\gradlew signingReport
+
+   Cari bagian Variant: debug, salin SHA1 dan SHA-256, lalu masukkan ke Firebase.
+   Jika Android folder belum ada, jalankan `flutter create .` terlebih dahulu.
+
+5. Setelah menambahkan fingerprint, unduh ulang google-services.json dari Firebase
+   Console dan letakkan di android/app/google-services.json (jika diminta oleh
+   FlutterFire, ikuti konfigurasi yang dihasilkan).
+
+6. Dari folder root project:
+   firebase login
+   dart pub global activate flutterfire_cli
+   flutterfire configure --project=ID_PROJECT_FIREBASE
+
+   Pilih Android. Perintah ini menghasilkan lib/firebase_options.dart.
+
+7. Buat Cloud Firestore Database dari Firebase Console.
+
+8. Jalankan:
+   flutter clean
+   flutter pub get
+   flutter run
+
+CATATAN:
+- Login aplikasi menggunakan Google Sign-In, bukan email/password.
+- Google provider wajib diaktifkan di Firebase Authentication.
+- SHA-1/SHA-256 debug diperlukan untuk pengujian lokal Android. Untuk APK release,
+  tambahkan juga fingerprint sertifikat release. Jika memakai Play App Signing,
+  tambahkan fingerprint dari Play Console.
+- Jangan pernah memasukkan service account JSON atau private key ke aplikasi Flutter.
+- Uji Firestore Rules sebelum menyimpan data pengguna di production.

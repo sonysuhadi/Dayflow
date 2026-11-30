@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "285491595834",
+    "project_id": "dayflow-b7449",
+    "storage_bucket": "dayflow-b7449.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:285491595834:android:c3e34ed91d90f66d884303",
+        "android_client_info": {
+          "package_name": "com.sonysuhadi.dayflow"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "285491595834-k120vin1cct8f5bfv3ec4g5i6cpcpu8a.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sonysuhadi.dayflow",
+            "certificate_hash": "0d4c9075313862fdd7b81335af781cf75a966689"
+          }
+        },
+        {
+          "client_id": "285491595834-stehl3sgr75v73gbj81beslu5kcv4uvd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPiL1ASTcHjZpkDY0rDGxW7pDA5jrpNNk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "285491595834-stehl3sgr75v73gbj81beslu5kcv4uvd.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
