@@ -1,6 +1,3 @@
-
-import 'dart:typed_data';
-
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -63,19 +60,8 @@ class ChatService {
       throw Exception('Kamu belum login.');
     }
 
-    // Paksa Firebase menerbitkan token terbaru.
-    final tokenResult = await user.getIdTokenResult(true);
-    final claims = tokenResult.claims ?? {};
-
-    debugPrint('SUPABASE AUTH UID: ${user.uid}');
-    debugPrint('SUPABASE AUTH ROLE: ${claims['role']}');
-
-    if (claims['role'] != 'authenticated') {
-      throw Exception(
-        'Custom claim role: authenticated belum terbaca. '
-        'Silakan periksa Firebase custom claims dan login ulang.',
-      );
-    }
+    // Refresh token Firebase
+    await user.getIdToken(true);
   }
 
   // ======================================================
@@ -98,9 +84,7 @@ class ChatService {
   Stream<QuerySnapshot<Map<String, dynamic>>> getTypingUsers(
     String chatId,
   ) {
-    return _typing(chatId)
-        .where('isTyping', isEqualTo: true)
-        .snapshots();
+    return _typing(chatId).where('isTyping', isEqualTo: true).snapshots();
   }
 
   // ======================================================
@@ -128,9 +112,7 @@ class ChatService {
         isEqualTo: PublicProfileService.normalizePhone(input),
       );
     } else {
-      final username = input.startsWith('@')
-          ? input.substring(1)
-          : input;
+      final username = input.startsWith('@') ? input.substring(1) : input;
 
       query = profiles.where(
         'usernameLower',
@@ -296,12 +278,10 @@ class ChatService {
       '_',
     );
 
-    final contentType = mimeType.isNotEmpty
-        ? mimeType
-        : 'application/octet-stream';
+    final contentType =
+        mimeType.isNotEmpty ? mimeType : 'application/octet-stream';
 
-    final path =
-        '${user.uid}/$chatId/${isImage ? 'images' : 'files'}/'
+    final path = '${user.uid}/$chatId/${isImage ? 'images' : 'files'}/'
         '${DateTime.now().millisecondsSinceEpoch}_$safeName';
 
     debugPrint('========== SUPABASE UPLOAD ==========');
@@ -313,13 +293,13 @@ class ChatService {
 
     try {
       await _supabase.storage.from(_bucketName).uploadBinary(
-        path,
-        bytes,
-        fileOptions: FileOptions(
-          contentType: contentType,
-          upsert: false,
-        ),
-      );
+            path,
+            bytes,
+            fileOptions: FileOptions(
+              contentType: contentType,
+              upsert: false,
+            ),
+          );
 
       debugPrint('SUPABASE UPLOAD SUCCESS: $path');
     } catch (error, stackTrace) {
@@ -348,9 +328,7 @@ class ChatService {
 
       // Hapus file jika pesan gagal disimpan.
       try {
-        await _supabase.storage
-            .from(_bucketName)
-            .remove([path]);
+        await _supabase.storage.from(_bucketName).remove([path]);
 
         debugPrint('UPLOAD CLEANUP SUCCESS');
       } catch (cleanupError) {
@@ -366,24 +344,58 @@ class ChatService {
   // ======================================================
 
   Future<String> getAttachmentUrl(String path) async {
-  final cleanPath = path
-      .trim()
-      .replaceAll('\n', '')
-      .replaceAll('\r', '');
+    final cleanPath = path.trim().replaceAll('\n', '').replaceAll('\r', '');
 
-  if (cleanPath.isEmpty) {
-    throw Exception('Path lampiran kosong.');
+    if (cleanPath.isEmpty) {
+      throw Exception('Path lampiran kosong.');
+    }
+
+    final url = _supabase.storage.from(_bucketName).getPublicUrl(cleanPath);
+
+    debugPrint('ATTACHMENT PATH: [$cleanPath]');
+    debugPrint('ATTACHMENT URL: [$url]');
+
+    return url;
   }
 
-  final url = _supabase.storage
-      .from(_bucketName)
-      .getPublicUrl(cleanPath);
+  // ======================================================
+  // EDIT MESSAGE
+  // ======================================================
 
-  debugPrint('ATTACHMENT PATH: [$cleanPath]');
-  debugPrint('ATTACHMENT URL: [$url]');
+  Future<void> editMessage({
+    required String chatId,
+    required String messageId,
+    required String text,
+  }) async {
+    final message = text.trim();
 
-  return url;
-}
+    if (message.isEmpty) {
+      throw Exception('Pesan tidak boleh kosong.');
+    }
+
+    final reference = _messages(chatId).doc(messageId);
+    final snapshot = await reference.get();
+
+    if (!snapshot.exists) {
+      throw Exception('Pesan tidak ditemukan.');
+    }
+
+    final data = snapshot.data()!;
+
+    if (data['senderId'] != uid) {
+      throw Exception('Kamu hanya bisa mengedit pesan sendiri.');
+    }
+
+    if (data['type'] != 'text') {
+      throw Exception('Hanya pesan teks yang bisa diedit.');
+    }
+
+    await reference.update({
+      'text': message,
+      'isEdited': true,
+      'editedAt': FieldValue.serverTimestamp(),
+    });
+  }
 
   // ======================================================
   // DELETE MESSAGE
@@ -410,9 +422,7 @@ class ChatService {
 
     if (path != null && path.isNotEmpty) {
       try {
-        await _supabase.storage
-            .from(_bucketName)
-            .remove([path]);
+        await _supabase.storage.from(_bucketName).remove([path]);
       } catch (error) {
         debugPrint('DELETE STORAGE ERROR: $error');
       }

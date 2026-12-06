@@ -1,10 +1,7 @@
-import 'dart:typed_data';
-
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
-const MethodChannel _downloadChannel =
-    MethodChannel('dayflow/downloads');
+const MethodChannel _downloadChannel = MethodChannel('dayflow/downloads');
 
 Future<String?> downloadPdf(String url, String fileName) async {
   final response = await http.get(Uri.parse(url));

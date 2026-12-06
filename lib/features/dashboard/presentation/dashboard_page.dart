@@ -1,368 +1,297 @@
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/dayflow_theme.dart';
+import '../../../core/widgets/dayflow_hero_header.dart';
+import '../../../core/widgets/dayflow_widgets.dart';
 import '../../tasks/data/task_service.dart';
 import '../../workspace/presentation/workspace_page.dart';
 
-class DashboardPage extends StatelessWidget {
-  const DashboardPage({super.key});
+class DashboardPage extends StatefulWidget {
+  const DashboardPage({super.key, this.onOpenTab});
 
-  static final TaskService _taskService = TaskService();
+  /// Callback untuk berpindah tab dari MainShell.
+  final ValueChanged<int>? onOpenTab;
 
-  static const Color blue = Color(0xFF2563EB);
-  static const Color teal = Color(0xFF0D9488);
-  static const Color violet = Color(0xFF8B5CF6);
-  static const Color amber = Color(0xFFEA8A24);
-  static const Color green = Color(0xFF16A34A);
-  static const Color red = Color(0xFFDC5555);
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  final TaskService _taskService = TaskService();
+
+  // Stream dibuat sekali supaya StreamBuilder tidak berlangganan ulang
+  // setiap kali widget di-rebuild.
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _tasksStream =
+      _taskService.watchTasks();
+
+  void _openTab(int index) => widget.onOpenTab?.call(index);
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final name = user?.displayName?.trim().isNotEmpty == true
-        ? user!.displayName!.trim().split(' ').first
-        : 'there';
 
     final now = DateTime.now();
-
-    const months = [
-      'January', 'February', 'March', 'April',
-      'May', 'June', 'July', 'August',
-      'September', 'October', 'November', 'December',
-    ];
-
-    final date = '${months[now.month - 1]} ${now.day}, ${now.year}';
-
     final greeting = now.hour < 12
-        ? 'Good morning'
+        ? 'Selamat pagi'
         : now.hour < 17
-            ? 'Good afternoon'
-            : 'Good evening';
+            ? 'Selamat siang'
+            : 'Selamat sore';
 
-    final background = isDark
-        ? const Color(0xFF111318)
-        : const Color(0xFFF7F8FA);
-
-    final foreground = isDark
-        ? const Color(0xFFF1F3F5)
-        : const Color(0xFF20242C);
-
-    final muted = isDark
-        ? const Color(0xFF9CA3AF)
-        : const Color(0xFF7B8492);
-
-    final surface = isDark
-        ? const Color(0xFF1B1F26)
-        : Colors.white;
-
-    final border = isDark
-        ? const Color(0xFF303640)
-        : const Color(0xFFE7E9ED);
+    final rawName = user?.displayName?.trim() ?? '';
+    final firstName = rawName.isEmpty ? '' : rawName.split(' ').first;
+    final greetingLine =
+        firstName.isEmpty ? '$greeting 👋' : '$greeting, $firstName 👋';
 
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _taskService.watchTasks(),
+      stream: _tasksStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                'Unable to load dashboard.\n${snapshot.error}',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          );
+          return _DashboardError(error: snapshot.error);
         }
 
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: blue),
-          );
+          return const _DashboardLoading();
         }
 
         final docs = snapshot.data?.docs ?? [];
+        final tasks = docs
+            .map((doc) => _TaskEntry(id: doc.id, data: doc.data()))
+            .toList();
 
-        final total = docs.length;
-
-        final completed = docs.where(
-          (doc) => doc.data()['isCompleted'] == true,
-        ).length;
-
+        final total = tasks.length;
+        final completed = tasks.where((task) => task.completed).length;
         final active = total - completed;
-
         final progress = total == 0 ? 0.0 : completed / total;
 
-        final todayTasks = docs.where((doc) {
-          final data = doc.data();
+        final endOfToday = DateTime(now.year, now.month, now.day, 23, 59, 59);
+        final inProgress = tasks.where((task) {
+          if (task.completed) return false;
+          final due = task.dueDate;
+          return due != null && !due.isAfter(endOfToday);
+        }).length;
+        final todo = active - inProgress;
 
-          if (data['isCompleted'] == true) return false;
+        final today = DateTime(now.year, now.month, now.day);
 
-          final dueDate = data['dueDate'];
+        final todayTasks = tasks.where((task) {
+          final due = task.dueDate;
+          return due != null &&
+              due.year == now.year &&
+              due.month == now.month &&
+              due.day == now.day;
+        }).toList()
+          ..sort((a, b) {
+            if (a.completed != b.completed) return a.completed ? 1 : -1;
+            return (a.dueDate ?? now).compareTo(b.dueDate ?? now);
+          });
 
-          if (dueDate is! Timestamp) return false;
+        final upcoming = tasks.where((task) {
+          final due = task.dueDate;
+          if (due == null || task.completed) return false;
+          return DateTime(due.year, due.month, due.day).isAfter(today);
+        }).toList()
+          ..sort((a, b) => a.dueDate!.compareTo(b.dueDate!));
 
-          final taskDate = dueDate.toDate();
+        final activity = _buildActivity(tasks);
 
-          return taskDate.year == now.year &&
-              taskDate.month == now.month &&
-              taskDate.day == now.day;
-        }).toList();
-
-        return Container(
-          color: background,
+        return ColoredBox(
+          color: DayFlowColors.background,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 120),
+            padding: EdgeInsets.zero,
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             children: [
-              // HEADER
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              _HomeHero(
+                date: _formatHeroDate(now),
+                greeting: greetingLine,
+                progress: progress,
+                completed: completed,
+                inProgress: inProgress,
+                todo: todo,
+                total: total,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 130),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const DayFlowSectionHeader(title: 'Pintasan Cepat'),
+                    const SizedBox(height: 14),
+                    Row(
                       children: [
-                        Text(
-                          date.toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 10,
-                            letterSpacing: 1.2,
-                            fontWeight: FontWeight.w600,
-                            color: muted,
+                        Expanded(
+                          child: _ShortcutCard(
+                            icon: Icons.add_rounded,
+                            label: 'Tugas Baru',
+                            accent: DayFlowColors.primary,
+                            background: const LinearGradient(
+                              colors: [Color(0xFFEAF2FF), Color(0xFFDCE9FF)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            onTap: () => _openTab(1),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Text(
-                          '$greeting, $name',
-                          style: TextStyle(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.8,
-                            color: foreground,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ShortcutCard(
+                            icon: Icons.folder_rounded,
+                            label: 'File Saya',
+                            accent: const Color(0xFF10B981),
+                            background: const LinearGradient(
+                              colors: [Color(0xFFE7FBF2), Color(0xFFD3F6E6)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            onTap: () => _openTab(3),
                           ),
                         ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'Here is your overview for today.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: muted,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ShortcutCard(
+                            icon: Icons.groups_rounded,
+                            label: 'Workspace',
+                            accent: DayFlowColors.accent,
+                            background: const LinearGradient(
+                              colors: [Color(0xFFF3ECFF), Color(0xFFE8DBFF)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            onTap: () => _openWorkspace(context),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  _IconBox(
-                    icon: Icons.wb_sunny_outlined,
-                    color: amber,
-                    isDark: isDark,
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 30),
-
-              // TASK PROGRESS
-              _SectionTitle(
-                title: 'Task progress',
-                trailing: '$completed / $total completed',
-                color: foreground,
-                muted: muted,
-              ),
-
-              const SizedBox(height: 13),
-
-              _ProgressPanel(
-                progress: progress,
-                completed: completed,
-                total: total,
-                surface: surface,
-                border: border,
-                foreground: foreground,
-                muted: muted,
-                isDark: isDark,
-              ),
-
-              const SizedBox(height: 30),
-
-              // SHORTCUTS
-              _SectionTitle(
-                title: 'Shortcuts',
-                color: foreground,
-              ),
-
-              const SizedBox(height: 13),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: _Shortcut(
-                      icon: Icons.add_rounded,
-                      label: 'New task',
-                      color: blue,
-                      background: const Color(0xFFEAF1FF),
-                      onTap: () => _showMessage(
-                        context,
-                        'Add a new task from the Tasks menu.',
+                    const SizedBox(height: 26),
+                    DayFlowSectionHeader(
+                      title: 'Tugas Hari Ini',
+                      trailing: 'Lihat semua',
+                      onTrailingTap: () => _openTab(1),
+                    ),
+                    const SizedBox(height: 14),
+                    if (todayTasks.isEmpty)
+                      DayFlowEmptyState(
+                        icon: Icons.event_available_rounded,
+                        title: 'Tidak ada tugas hari ini',
+                        subtitle:
+                            'Jadwalmu sedang kosong. Tambahkan tugas agar harimu tetap terarah.',
+                        action: DayFlowGradientButton(
+                          label: 'Tambah tugas',
+                          icon: Icons.add_rounded,
+                          height: 42,
+                          expand: false,
+                          onPressed: () => _openTab(1),
+                        ),
+                      )
+                    else
+                      _TodayTimeline(
+                        tasks: todayTasks.take(5).toList(),
+                        onTap: () => _openTab(1),
+                        onToggle: (task, value) async {
+                          try {
+                            await _taskService.setCompleted(
+                              task.id,
+                              value,
+                            );
+                          } catch (error) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Gagal memperbarui tugas: $error',
+                                ),
+                              ),
+                            );
+                          }
+                        },
                       ),
-                      foreground: foreground,
-                      border: border,
+                    const SizedBox(height: 18),
+                    DayFlowSectionHeader(
+                      title: 'Jadwal Mendatang',
+                      subtitle: upcoming.isEmpty
+                          ? 'Tidak ada jadwal mendatang'
+                          : '${upcoming.length} jadwal mendatang',
+                      trailing: 'Lihat semua',
+                      onTrailingTap: () => _openTab(2),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _Shortcut(
-                      icon: Icons.folder_outlined,
-                      label: 'My files',
-                      color: teal,
-                      background: const Color(0xFFE5F5F2),
-                      onTap: () => _showMessage(
-                        context,
-                        'Open Files to manage your documents.',
+                    const SizedBox(height: 14),
+                    if (upcoming.isEmpty)
+                      const DayFlowEmptyState(
+                        icon: Icons.event_note_rounded,
+                        title: 'Tidak ada jadwal mendatang',
+                        subtitle:
+                            'Jadwal dengan tenggat mendatang akan muncul di sini.',
+                      )
+                    else
+                      _UpcomingTimeline(
+                        tasks: upcoming.take(4).toList(),
+                        onTap: () => _openTab(2),
                       ),
-                      foreground: foreground,
-                      border: border,
+                    const SizedBox(height: 28),
+                    const DayFlowSectionHeader(
+                      title: 'Aktivitas Terbaru',
+                      subtitle: 'Pergerakan tugas terbarumu',
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _Shortcut(
-                      icon: Icons.groups_outlined,
-                      label: 'Workspace',
-                      color: violet,
-                      background: const Color(0xFFF0EAFE),
-                      onTap: () => _openWorkspace(context),
-                      foreground: foreground,
-                      border: border,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 30),
-
-              // TODAY'S TASKS
-              _SectionTitle(
-                title: "Today's tasks",
-                trailing: '${todayTasks.length}',
-                color: foreground,
-                muted: muted,
-              ),
-
-              const SizedBox(height: 13),
-
-              if (todayTasks.isEmpty)
-                _EmptyTasks(
-                  surface: surface,
-                  border: border,
-                  foreground: foreground,
-                  muted: muted,
-                )
-              else
-                ...todayTasks.take(5).map((doc) {
-                  final task = doc.data();
-
-                  final title =
-                      task['title'] as String? ?? 'Untitled';
-
-                  final category =
-                      task['category']?.toString() ?? 'Personal';
-
-                  final priority =
-                      task['priority']?.toString() ?? 'Medium';
-
-                  final priorityColor =
-                      priority.toLowerCase() == 'high'
-                          ? red
-                          : priority.toLowerCase() == 'low'
-                              ? green
-                              : amber;
-
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
-                    child: _TaskRow(
-                      title: title,
-                      category: category,
-                      priority: priority,
-                      priorityColor: priorityColor,
-                      surface: surface,
-                      border: border,
-                      foreground: foreground,
-                      muted: muted,
-                    ),
-                  );
-                }),
-
-              const SizedBox(height: 30),
-
-              // OVERVIEW
-              _SectionTitle(
-                title: 'Overview',
-                color: foreground,
-              ),
-
-              const SizedBox(height: 13),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: _StatPanel(
-                      label: 'Active tasks',
-                      value: active,
-                      color: amber,
-                      background: const Color(0xFFFFF3E1),
-                      surface: surface,
-                      border: border,
-                      foreground: foreground,
-                      muted: muted,
-                      isDark: isDark,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _StatPanel(
-                      label: 'Completed',
-                      value: completed,
-                      color: green,
-                      background: const Color(0xFFE5F6EA),
-                      surface: surface,
-                      border: border,
-                      foreground: foreground,
-                      muted: muted,
-                      isDark: isDark,
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 30),
-
-              // WORKSPACE
-              _SectionTitle(
-                title: 'Workspace',
-                color: foreground,
-              ),
-
-              const SizedBox(height: 13),
-
-              _WorkspacePanel(
-                onTap: () => _openWorkspace(context),
-                surface: surface,
-                border: border,
-                foreground: foreground,
-                muted: muted,
-                isDark: isDark,
+                    const SizedBox(height: 14),
+                    if (activity.isEmpty)
+                      const DayFlowEmptyState(
+                        icon: Icons.history_rounded,
+                        title: 'Belum ada aktivitas',
+                        subtitle:
+                            'Buat atau selesaikan tugas, aktivitasmu akan muncul di sini.',
+                      )
+                    else
+                      _ActivityTimeline(items: activity, now: now),
+                  ],
+                ),
               ),
             ],
           ),
         );
       },
     );
+  }
+
+  static List<_ActivityEntry> _buildActivity(List<_TaskEntry> tasks) {
+    final entries = <_ActivityEntry>[];
+
+    for (final task in tasks) {
+      final created = task.createdAt;
+      final updated = task.updatedAt;
+
+      if (task.completed) {
+        final time = updated ?? created;
+        if (time != null) {
+          entries.add(
+            _ActivityEntry(
+              icon: Icons.check_rounded,
+              color: DayFlowColors.success,
+              title: 'Tugas selesai',
+              subtitle: task.title,
+              time: time,
+            ),
+          );
+        }
+      } else if (created != null) {
+        entries.add(
+          _ActivityEntry(
+            icon: Icons.add_rounded,
+            color: DayFlowColors.primary,
+            title: 'Tugas dibuat',
+            subtitle: task.title,
+            time: created,
+          ),
+        );
+      }
+    }
+
+    entries.sort((a, b) => b.time.compareTo(a.time));
+    return entries.take(4).toList();
   }
 
   static void _openWorkspace(BuildContext context) {
@@ -373,563 +302,1053 @@ class DashboardPage extends StatelessWidget {
       ),
     );
   }
+}
 
-  static void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+// ============================================================
+// DATA MODELS
+// ============================================================
+
+class _TaskEntry {
+  const _TaskEntry({required this.id, required this.data});
+
+  final String id;
+  final Map<String, dynamic> data;
+
+  String get title {
+    final value = data['title']?.toString().trim() ?? '';
+    return value.isEmpty ? 'Tugas tanpa judul' : value;
+  }
+
+  String get category => data['category']?.toString() ?? 'Personal';
+
+  String get categoryLabel {
+    switch (category) {
+      case 'Task':
+        return 'Tugas';
+      case 'Event':
+        return 'Acara';
+      case 'Meeting':
+        return 'Rapat';
+      case 'Personal':
+        return 'Pribadi';
+      case 'Academic':
+        return 'Akademik';
+      case 'Work':
+        return 'Kerja';
+      case 'Other':
+        return 'Lainnya';
+      default:
+        return category;
+    }
+  }
+
+  String get priority => data['priority']?.toString() ?? 'Medium';
+
+  bool get completed => data['isCompleted'] == true;
+
+  DateTime? get dueDate => (data['dueDate'] as Timestamp?)?.toDate();
+
+  DateTime? get createdAt => (data['createdAt'] as Timestamp?)?.toDate();
+
+  DateTime? get updatedAt => (data['updatedAt'] as Timestamp?)?.toDate();
+}
+
+class _ActivityEntry {
+  const _ActivityEntry({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.time,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final DateTime time;
+}
+
+// ============================================================
+// HOME HERO (GRADIENT HEADER + PROGRESS CARD)
+// ============================================================
+
+class _HomeHero extends StatelessWidget {
+  const _HomeHero({
+    required this.date,
+    required this.greeting,
+    required this.progress,
+    required this.completed,
+    required this.inProgress,
+    required this.todo,
+    required this.total,
+  });
+
+  final String date;
+  final String greeting;
+  final double progress;
+  final int completed;
+  final int inProgress;
+  final int todo;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final topPadding = MediaQuery.viewPaddingOf(context).top;
+
+    return DayFlowHeroHeader(
+      headerHeight: topPadding + 210,
+      overlapSpace: 150,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.calendar_today_rounded,
+                size: 13,
+                color: Colors.white.withValues(alpha: 0.72),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                date,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            greeting,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 25,
+              height: 1.15,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Yuk produktif hari ini!',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Colors.white.withValues(alpha: 0.78),
+            ),
+          ),
+        ],
+      ),
+      overlap: _ProgressCard(
+        progress: progress,
+        completed: completed,
+        inProgress: inProgress,
+        todo: todo,
+        total: total,
+      ),
     );
   }
 }
 
-// SECTION TITLE
+// ============================================================
+// PROGRESS CARD
+// ============================================================
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({
-    required this.title,
-    required this.color,
-    this.trailing,
-    this.muted,
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({
+    required this.progress,
+    required this.completed,
+    required this.inProgress,
+    required this.todo,
+    required this.total,
   });
 
-  final String title;
-  final String? trailing;
+  final double progress;
+  final int completed;
+  final int inProgress;
+  final int todo;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = (progress * 100).round();
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: DayFlowColors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: DayFlowColors.border.withValues(alpha: 0.7),
+        ),
+        boxShadow: DayFlowShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'Progres Tugas',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  color: DayFlowColors.ink,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '$completed / $total completed',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: DayFlowColors.muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _GradientRing(
+                value: progress,
+                size: 84,
+                label: '$percent%',
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _LegendRow(
+                      color: DayFlowColors.success,
+                      label: 'Selesai',
+                      count: completed,
+                    ),
+                    const SizedBox(height: 9),
+                    _LegendRow(
+                      color: DayFlowColors.primary,
+                      label: 'Sedang Berjalan',
+                      count: inProgress,
+                    ),
+                    const SizedBox(height: 9),
+                    _LegendRow(
+                      color: const Color(0xFF94A3B8),
+                      label: 'Akan Dikerjakan',
+                      count: todo,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: DayFlowProgressBar(
+                  value: progress,
+                  height: 8,
+                  gradient: DayFlowGradients.button,
+                  trackColor: const Color(0xFFE8EDF5),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '$percent%',
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  color: DayFlowColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GradientRing extends StatelessWidget {
+  const _GradientRing({
+    required this.value,
+    required this.size,
+    required this.label,
+  });
+
+  final double value;
+  final double size;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: value.clamp(0.0, 1.0)),
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
+        builder: (context, animated, _) {
+          return CustomPaint(
+            painter: _RingPainter(progress: animated),
+            child: Center(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: DayFlowColors.primary,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const stroke = 8.0;
+    final center = size.center(Offset.zero);
+    final radius = (size.shortestSide - stroke) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
+    final track = Paint()
+      ..color = const Color(0xFFE8EDF5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+
+    canvas.drawCircle(center, radius, track);
+
+    if (progress <= 0) return;
+
+    final arcPaint = Paint()
+      ..shader = const SweepGradient(
+        startAngle: -math.pi / 2,
+        endAngle: 3 * math.pi / 2,
+        colors: [
+          DayFlowColors.primary,
+          DayFlowColors.secondary,
+          DayFlowColors.accent,
+        ],
+      ).createShader(rect)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawArc(
+      rect,
+      -math.pi / 2,
+      2 * math.pi * progress,
+      false,
+      arcPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
+class _LegendRow extends StatelessWidget {
+  const _LegendRow({
+    required this.color,
+    required this.label,
+    required this.count,
+  });
+
   final Color color;
-  final Color? muted;
+  final String label;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 8),
         Expanded(
           child: Text(
-            title,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.3,
-              color: color,
+            '$count $label',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: DayFlowColors.ink,
             ),
           ),
         ),
-        if (trailing != null)
-          Text(
-            trailing!,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: muted ?? DashboardPage.blue,
-            ),
-          ),
       ],
     );
   }
 }
 
-// ICON BOX
+// ============================================================
+// SHORTCUT CARD
+// ============================================================
 
-class _IconBox extends StatelessWidget {
-  const _IconBox({
-    required this.icon,
-    required this.color,
-    required this.isDark,
-  });
-
-  final IconData icon;
-  final Color color;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 43,
-      height: 43,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.18 : 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(icon, color: color, size: 22),
-    );
-  }
-}
-
-// PROGRESS PANEL
-
-class _ProgressPanel extends StatelessWidget {
-  const _ProgressPanel({
-    required this.progress,
-    required this.completed,
-    required this.total,
-    required this.surface,
-    required this.border,
-    required this.foreground,
-    required this.muted,
-    required this.isDark,
-  });
-
-  final double progress;
-  final int completed;
-  final int total;
-  final Color surface;
-  final Color border;
-  final Color foreground;
-  final Color muted;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(19),
-      decoration: BoxDecoration(
-        color: surface,
-        border: Border.all(color: border),
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${(progress * 100).round()}%',
-                style: TextStyle(
-                  fontSize: 35,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -1.5,
-                  color: DashboardPage.blue,
-                ),
-              ),
-              const Spacer(),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 7),
-                child: Text(
-                  '$completed of $total tasks',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: muted,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 15),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              backgroundColor: isDark
-                  ? const Color(0xFF343B46)
-                  : const Color(0xFFE8EDF5),
-              color: DashboardPage.blue,
-            ),
-          ),
-          const SizedBox(height: 13),
-          Row(
-            children: [
-              Icon(
-                Icons.check_circle_outline,
-                size: 14,
-                color: DashboardPage.green,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                total == 0
-                    ? 'No tasks created yet.'
-                    : '$completed completed · $total total tasks',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: muted,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// SHORTCUT
-
-class _Shortcut extends StatelessWidget {
-  const _Shortcut({
+class _ShortcutCard extends StatelessWidget {
+  const _ShortcutCard({
     required this.icon,
     required this.label,
-    required this.color,
+    required this.accent,
     required this.background,
     required this.onTap,
-    required this.foreground,
-    required this.border,
   });
 
   final IconData icon;
   final String label;
-  final Color color;
-  final Color background;
+  final Color accent;
+  final Gradient background;
   final VoidCallback onTap;
-  final Color foreground;
-  final Color border;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            vertical: 15,
-            horizontal: 5,
+    return DayFlowPressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+        decoration: BoxDecoration(
+          gradient: background,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: accent.withValues(alpha: 0.08),
           ),
-          decoration: BoxDecoration(
-            color: isDark
-                ? background.withValues(alpha: 0.10)
-                : background,
-            border: Border.all(
-              color: isDark
-                  ? color.withValues(alpha: 0.25)
-                  : background,
-            ),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            children: [
-              Icon(icon, size: 23, color: color),
-              const SizedBox(height: 9),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: foreground,
-                ),
+          boxShadow: DayFlowShadows.soft,
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.78),
+                borderRadius: BorderRadius.circular(13),
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.12),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
               ),
-            ],
-          ),
+              child: Icon(icon, color: accent, size: 22),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: DayFlowColors.ink,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-// TASK ROW
+// ============================================================
+// TODAY TASK CARD
+// ============================================================
 
-class _TaskRow extends StatelessWidget {
-  const _TaskRow({
-    required this.title,
-    required this.category,
-    required this.priority,
-    required this.priorityColor,
-    required this.surface,
-    required this.border,
-    required this.foreground,
-    required this.muted,
+class _TodayTimeline extends StatelessWidget {
+  const _TodayTimeline({
+    required this.tasks,
+    required this.onToggle,
+    required this.onTap,
   });
 
-  final String title;
-  final String category;
+  final List<_TaskEntry> tasks;
+  final void Function(_TaskEntry task, bool value) onToggle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: List.generate(tasks.length, (index) {
+        final task = tasks[index];
+        final last = index == tasks.length - 1;
+        final accent = _priorityColor(task.priority);
+        final due = task.dueDate;
+
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 46,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        gradient: DayFlowGradients.soft,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: DayFlowColors.primary.withValues(alpha: 0.12),
+                        ),
+                      ),
+                      child: DayFlowCheckbox(
+                        checked: task.completed,
+                        size: 22,
+                        onChanged: (value) => onToggle(task, value),
+                      ),
+                    ),
+                    if (!last)
+                      Expanded(
+                        child: Container(
+                          width: 2,
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          decoration: BoxDecoration(
+                            color: DayFlowColors.border,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: last ? 0 : 12),
+                  child: DayFlowPressable(
+                    onTap: onTap,
+                    borderRadius: 18,
+                    child: Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: DayFlowColors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: task.completed
+                              ? DayFlowColors.border.withValues(alpha: 0.55)
+                              : DayFlowColors.border.withValues(alpha: 0.85),
+                        ),
+                        boxShadow: task.completed ? null : DayFlowShadows.soft,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  task.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: task.completed
+                                        ? DayFlowColors.muted
+                                        : DayFlowColors.ink,
+                                    decoration: task.completed
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    decorationColor: DayFlowColors.muted,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  due == null
+                                      ? task.categoryLabel
+                                      : '${_formatTime(due)} · ${task.categoryLabel}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    color: DayFlowColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _PriorityPill(
+                            priority: task.priority,
+                            color: accent,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}
+
+class _PriorityPill extends StatelessWidget {
+  const _PriorityPill({
+    required this.priority,
+    required this.color,
+  });
+
   final String priority;
-  final Color priorityColor;
-  final Color surface;
-  final Color border;
-  final Color foreground;
-  final Color muted;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 15,
-        vertical: 14,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: surface,
-        border: Border.all(color: border),
-        borderRadius: BorderRadius.circular(11),
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 3,
-            height: 37,
-            decoration: BoxDecoration(
-              color: priorityColor,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: foreground,
+      child: Text(
+        _priorityLabel(priority),
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// UPCOMING TIMELINE
+// ============================================================
+
+class _UpcomingTimeline extends StatelessWidget {
+  const _UpcomingTimeline({
+    required this.tasks,
+    required this.onTap,
+  });
+
+  final List<_TaskEntry> tasks;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: List.generate(tasks.length, (index) {
+        final task = tasks[index];
+        final due = task.dueDate!;
+        final last = index == tasks.length - 1;
+
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 52,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 52,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: DayFlowColors.surface,
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(
+                          color: DayFlowColors.border.withValues(alpha: 0.8),
+                        ),
+                        boxShadow: DayFlowShadows.soft,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            color:
+                                DayFlowColors.primary.withValues(alpha: 0.08),
+                            child: Text(
+                              _shortMonth(due.month).toUpperCase(),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                                color: DayFlowColors.primary,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            child: Text(
+                              '${due.day}',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                height: 1,
+                                color: DayFlowColors.ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!last)
+                      Expanded(
+                        child: Container(
+                          width: 2,
+                          margin: const EdgeInsets.symmetric(vertical: 6),
+                          decoration: BoxDecoration(
+                            color: DayFlowColors.border,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: last ? 0 : 12),
+                  child: DayFlowPressable(
+                    onTap: onTap,
+                    borderRadius: 18,
+                    child: Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: DayFlowColors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: DayFlowColors.border.withValues(alpha: 0.85),
+                        ),
+                        boxShadow: DayFlowShadows.soft,
+                      ),
+                      child: Row(
+                        children: [
+                          const DayFlowGradientIcon(
+                            icon: Icons.event_rounded,
+                            gradient: DayFlowGradients.violet,
+                            size: 36,
+                            iconSize: 17,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  task.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: DayFlowColors.ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${_formatTime(due)} · ${task.categoryLabel}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    color: DayFlowColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: DayFlowColors.muted,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  category,
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}
+
+// ============================================================
+// ACTIVITY TIMELINE
+// ============================================================
+
+class _ActivityTimeline extends StatelessWidget {
+  const _ActivityTimeline({required this.items, required this.now});
+
+  final List<_ActivityEntry> items;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    return DayFlowCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        children: List.generate(items.length, (index) {
+          final item = items[index];
+          final last = index == items.length - 1;
+
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Column(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: item.color.withValues(alpha: 0.10),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(item.icon, size: 17, color: item.color),
+                  ),
+                  if (!last)
+                    Container(
+                      width: 2,
+                      height: 28,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      color: DayFlowColors.border,
+                    ),
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: last ? 10 : 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: DayFlowColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        item.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: DayFlowColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _relativeTime(item.time, now),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: DayFlowColors.muted.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// LOADING & ERROR
+// ============================================================
+
+class _DashboardLoading extends StatelessWidget {
+  const _DashboardLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final topPadding = MediaQuery.of(context).viewPadding.top;
+
+    return ColoredBox(
+      color: DayFlowColors.background,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(20, topPadding + 18, 20, 130),
+        children: const [
+          DayFlowSkeleton(height: 66, radius: 18),
+          SizedBox(height: 22),
+          DayFlowSkeleton(height: 168, radius: 24),
+          SizedBox(height: 28),
+          DayFlowSkeleton(height: 92, radius: 20),
+          SizedBox(height: 14),
+          DayFlowSkeleton(height: 92, radius: 20),
+          SizedBox(height: 14),
+          DayFlowSkeleton(height: 92, radius: 20),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashboardError extends StatelessWidget {
+  const _DashboardError({required this.error});
+
+  final Object? error;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: DayFlowColors.background,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: DayFlowCard(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const DayFlowGradientIcon(
+                  icon: Icons.cloud_off_rounded,
+                  gradient: DayFlowGradients.danger,
+                  size: 52,
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Gagal memuat dasbor',
                   style: TextStyle(
-                    fontSize: 11,
-                    color: muted,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: DayFlowColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$error',
+                  textAlign: TextAlign.center,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    height: 1.5,
+                    color: DayFlowColors.muted,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 9,
-              vertical: 5,
-            ),
-            decoration: BoxDecoration(
-              color: priorityColor.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              priority,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: priorityColor,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// STAT PANEL
-
-class _StatPanel extends StatelessWidget {
-  const _StatPanel({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.background,
-    required this.surface,
-    required this.border,
-    required this.foreground,
-    required this.muted,
-    required this.isDark,
-  });
-
-  final String label;
-  final int value;
-  final Color color;
-  final Color background;
-  final Color surface;
-  final Color border;
-  final Color foreground;
-  final Color muted;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: surface,
-        border: Border.all(color: border),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: isDark
-                  ? background.withValues(alpha: 0.13)
-                  : background,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(
-              label == 'Completed'
-                  ? Icons.check_circle_outline
-                  : Icons.pending_actions_outlined,
-              color: color,
-              size: 19,
-            ),
-          ),
-          const SizedBox(height: 13),
-          Text(
-            '$value',
-            style: TextStyle(
-              fontSize: 27,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.8,
-              color: foreground,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              color: muted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// EMPTY TASKS
-
-class _EmptyTasks extends StatelessWidget {
-  const _EmptyTasks({
-    required this.surface,
-    required this.border,
-    required this.foreground,
-    required this.muted,
-  });
-
-  final Color surface;
-  final Color border;
-  final Color foreground;
-  final Color muted;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 27,
-        horizontal: 18,
-      ),
-      decoration: BoxDecoration(
-        color: surface,
-        border: Border.all(color: border),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.event_available_outlined,
-            size: 28,
-            color: DashboardPage.teal,
-          ),
-          const SizedBox(height: 11),
-          Text(
-            'No tasks for today',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: foreground,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            'Your schedule is clear.',
-            style: TextStyle(
-              fontSize: 11,
-              color: muted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// WORKSPACE PANEL
-
-class _WorkspacePanel extends StatelessWidget {
-  const _WorkspacePanel({
-    required this.onTap,
-    required this.surface,
-    required this.border,
-    required this.foreground,
-    required this.muted,
-    required this.isDark,
-  });
-
-  final VoidCallback onTap;
-  final Color surface;
-  final Color border;
-  final Color foreground;
-  final Color muted;
-  final bool isDark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(11),
-        child: Container(
-          padding: const EdgeInsets.all(17),
-          decoration: BoxDecoration(
-            color: surface,
-            border: Border.all(color: border),
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 43,
-                height: 43,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF8B5CF6).withValues(alpha: 0.15)
-                      : const Color(0xFFF0EAFE),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.folder_shared_outlined,
-                  size: 22,
-                  color: DashboardPage.violet,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Shared workspace',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: foreground,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      'Manage your team and shared files.',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                Icons.arrow_forward_ios,
-                size: 14,
-                color: muted,
-              ),
-            ],
-          ),
         ),
       ),
     );
   }
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+
+Color _priorityColor(String priority) {
+  switch (priority.toLowerCase()) {
+    case 'high':
+      return DayFlowColors.danger;
+    case 'low':
+      return DayFlowColors.primary;
+    default:
+      return DayFlowColors.warning;
+  }
+}
+
+String _priorityLabel(String priority) {
+  switch (priority.toLowerCase()) {
+    case 'high':
+      return 'Tinggi';
+    case 'low':
+      return 'Rendah';
+    default:
+      return 'Sedang';
+  }
+}
+
+const List<String> _months = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+const List<String> _shortMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+String _formatHeroDate(DateTime date) {
+  return '${date.day} ${_months[date.month - 1]} ${date.year}';
+}
+
+String _shortMonth(int month) => _shortMonths[month - 1];
+
+String _formatTime(DateTime date) {
+  final hour = date.hour.toString().padLeft(2, '0');
+  final minute = date.minute.toString().padLeft(2, '0');
+  return '$hour:$minute';
+}
+
+String _relativeTime(DateTime date, DateTime now) {
+  final diff = now.difference(date);
+
+  if (diff.inMinutes < 1) return 'Baru saja';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} mnt lalu';
+  if (diff.inHours < 24) return '${diff.inHours} jam lalu';
+  if (diff.inDays == 1) return 'Kemarin';
+  if (diff.inDays < 7) return '${diff.inDays} hr lalu';
+
+  return '${date.day} ${_shortMonth(date.month)} ${date.year}';
 }

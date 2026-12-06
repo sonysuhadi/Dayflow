@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "285491595834-9qqkqs7ocvfiim49jk930vh0he7fmn20.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sonysuhadi.dayflow",
+            "certificate_hash": "47eb8ca60e3b94b917e69c11a46ab5dfb9fec88d"
+          }
+        },
+        {
           "client_id": "285491595834-k120vin1cct8f5bfv3ec4g5i6cpcpu8a.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
@@ -37,6 +45,13 @@
             {
               "client_id": "285491595834-stehl3sgr75v73gbj81beslu5kcv4uvd.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "285491595834-00v302tuvrkla73csl55kjqeue3ecd0i.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.sonysuhadi.dayflow"
+              }
             }
           ]
         }

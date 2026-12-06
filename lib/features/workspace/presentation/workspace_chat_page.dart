@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -21,8 +20,7 @@ class WorkspaceChatPage extends StatefulWidget {
 
 class _WorkspaceChatPageState extends State<WorkspaceChatPage> {
   final WorkspaceChatService _service = WorkspaceChatService();
-  final TextEditingController _messageController =
-      TextEditingController();
+  final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
   bool _sending = false;
@@ -132,8 +130,7 @@ class _WorkspaceChatPageState extends State<WorkspaceChatPage> {
       body: Column(
         children: [
           Expanded(
-            child: StreamBuilder<
-                QuerySnapshot<Map<String, dynamic>>>(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _service.getMessages(widget.workspaceId),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -148,8 +145,7 @@ class _WorkspaceChatPageState extends State<WorkspaceChatPage> {
                   );
                 }
 
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
                     child: CircularProgressIndicator(),
                   );
@@ -196,23 +192,18 @@ class _WorkspaceChatPageState extends State<WorkspaceChatPage> {
                     final isMine = data['senderId'] == _uid;
                     final senderName =
                         (data['senderName'] ?? 'User').toString();
-                    final text =
-                        (data['text'] ?? '').toString();
-                    final timestamp =
-                        data['createdAt'] as Timestamp?;
+                    final text = (data['text'] ?? '').toString();
+                    final timestamp = data['createdAt'] as Timestamp?;
 
                     return Align(
-                      alignment: isMine
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
+                      alignment:
+                          isMine ? Alignment.centerRight : Alignment.centerLeft,
                       child: GestureDetector(
-                        onLongPress: isMine
-                            ? () => _deleteMessage(doc.id)
-                            : null,
+                        onLongPress:
+                            isMine ? () => _deleteMessage(doc.id) : null,
                         child: Container(
                           constraints: BoxConstraints(
-                            maxWidth:
-                                MediaQuery.of(context).size.width * 0.75,
+                            maxWidth: MediaQuery.of(context).size.width * 0.75,
                           ),
                           margin: const EdgeInsets.only(bottom: 12),
                           padding: const EdgeInsets.symmetric(
@@ -220,9 +211,8 @@ class _WorkspaceChatPageState extends State<WorkspaceChatPage> {
                             vertical: 11,
                           ),
                           decoration: BoxDecoration(
-                            color: isMine
-                                ? const Color(0xFF4F46E5)
-                                : Colors.white,
+                            color:
+                                isMine ? const Color(0xFF4F46E5) : Colors.white,
                             borderRadius: BorderRadius.only(
                               topLeft: const Radius.circular(16),
                               topRight: const Radius.circular(16),
@@ -240,8 +230,7 @@ class _WorkspaceChatPageState extends State<WorkspaceChatPage> {
                                   ),
                           ),
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               if (!isMine) ...[
                                 Text(
@@ -270,9 +259,8 @@ class _WorkspaceChatPageState extends State<WorkspaceChatPage> {
                                   _formatTime(timestamp),
                                   style: TextStyle(
                                     fontSize: 10,
-                                    color: isMine
-                                        ? Colors.white70
-                                        : Colors.grey,
+                                    color:
+                                        isMine ? Colors.white70 : Colors.grey,
                                   ),
                                 ),
                               ),
@@ -286,7 +274,6 @@ class _WorkspaceChatPageState extends State<WorkspaceChatPage> {
               },
             ),
           ),
-
           Container(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
             decoration: const BoxDecoration(
@@ -306,15 +293,13 @@ class _WorkspaceChatPageState extends State<WorkspaceChatPage> {
                       controller: _messageController,
                       minLines: 1,
                       maxLines: 4,
-                      textCapitalization:
-                          TextCapitalization.sentences,
+                      textCapitalization: TextCapitalization.sentences,
                       onSubmitted: (_) => _sendMessage(),
                       decoration: InputDecoration(
                         hintText: 'Tulis pesan...',
                         filled: true,
                         fillColor: const Color(0xFFF1F5F9),
-                        contentPadding:
-                            const EdgeInsets.symmetric(
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 12,
                         ),

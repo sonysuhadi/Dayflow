@@ -1,9 +1,9 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/theme/dayflow_theme.dart';
 import '../data/workspace_service.dart';
 import 'shared_tasks_page.dart';
 import 'workspace_chat_page.dart';
@@ -19,20 +19,15 @@ class _WorkspacePageState extends State<WorkspacePage> {
   final WorkspaceService _service = WorkspaceService();
 
   static const Color primary = Color(0xFF2563EB);
-  static const Color secondary = Color(0xFF3B82F6);
 
-  bool get isDark =>
-      Theme.of(context).brightness == Brightness.dark;
+  bool get isDark => Theme.of(context).brightness == Brightness.dark;
 
-  Color get surface =>
-      isDark ? const Color(0xFF1E293B) : Colors.white;
+  Color get surface => isDark ? const Color(0xFF1E293B) : Colors.white;
 
-  Color get border => isDark
-      ? Colors.white.withValues(alpha: 0.07)
-      : const Color(0xFFE8EDF4);
+  Color get border =>
+      isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFE8EDF4);
 
-  Color get muted =>
-      isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get muted => isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
   void _message(String message) {
     if (!mounted) return;
@@ -64,12 +59,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
         builder: (sheetContext) {
           return StatefulBuilder(
             builder: (context, setSheetState) {
-              final dark =
-                  Theme.of(context).brightness == Brightness.dark;
+              final dark = Theme.of(context).brightness == Brightness.dark;
 
-              final sheetColor = dark
-                  ? const Color(0xFF172033)
-                  : Colors.white;
+              final sheetColor = dark ? const Color(0xFF172033) : Colors.white;
 
               return Container(
                 padding: EdgeInsets.fromLTRB(
@@ -100,18 +92,16 @@ class _WorkspacePageState extends State<WorkspacePage> {
                         ),
                       ),
                       const SizedBox(height: 25),
-
                       Row(
                         children: [
-                          _IconBox(
+                          const _IconBox(
                             icon: Icons.create_new_folder_rounded,
                             color: primary,
                           ),
                           const SizedBox(width: 13),
                           const Expanded(
                             child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   'Create Workspace',
@@ -139,38 +129,30 @@ class _WorkspacePageState extends State<WorkspacePage> {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 26),
-
                       const _FormLabel(
                         title: 'Workspace name',
                         subtitle: 'Give your workspace a name.',
                       ),
                       const SizedBox(height: 10),
-
                       _ModernTextField(
                         controller: nameController,
                         hint: 'e.g. Project DayFlow',
                         icon: Icons.drive_file_rename_outline_rounded,
                       ),
-
                       const SizedBox(height: 22),
-
                       const _FormLabel(
                         title: 'Description',
                         subtitle: 'Tell members what this workspace is for.',
                       ),
                       const SizedBox(height: 10),
-
                       _ModernTextField(
                         controller: descriptionController,
                         hint: 'Write a short description...',
                         icon: Icons.notes_rounded,
                         maxLines: 3,
                       ),
-
                       const SizedBox(height: 28),
-
                       _PrimaryButton(
                         label: 'Create Workspace',
                         icon: Icons.add_rounded,
@@ -184,11 +166,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
                           setSheetState(() => loading = true);
 
                           try {
-                            final code =
-                                await _service.createWorkspace(
+                            final code = await _service.createWorkspace(
                               name: nameController.text.trim(),
-                              description:
-                                  descriptionController.text.trim(),
+                              description: descriptionController.text.trim(),
                             );
 
                             if (!sheetContext.mounted) return;
@@ -241,8 +221,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         builder: (sheetContext) {
           return StatefulBuilder(
             builder: (context, setSheetState) {
-              final dark =
-                  Theme.of(context).brightness == Brightness.dark;
+              final dark = Theme.of(context).brightness == Brightness.dark;
 
               return Container(
                 padding: EdgeInsets.fromLTRB(
@@ -252,9 +231,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
                   25 + MediaQuery.of(context).viewInsets.bottom,
                 ),
                 decoration: BoxDecoration(
-                  color: dark
-                      ? const Color(0xFF172033)
-                      : Colors.white,
+                  color: dark ? const Color(0xFF172033) : Colors.white,
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(30),
                   ),
@@ -274,18 +251,16 @@ class _WorkspacePageState extends State<WorkspacePage> {
                       ),
                     ),
                     const SizedBox(height: 25),
-
                     Row(
                       children: [
-                        _IconBox(
+                        const _IconBox(
                           icon: Icons.group_add_rounded,
-                          color: const Color(0xFF16A34A),
+                          color: Color(0xFF16A34A),
                         ),
                         const SizedBox(width: 13),
                         const Expanded(
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'Join Workspace',
@@ -313,15 +288,12 @@ class _WorkspacePageState extends State<WorkspacePage> {
                         ),
                       ],
                     ),
-
                     const SizedBox(height: 27),
-
                     const _FormLabel(
                       title: 'Invitation code',
                       subtitle: 'Ask the workspace owner for a code.',
                     ),
                     const SizedBox(height: 12),
-
                     TextField(
                       controller: codeController,
                       textCapitalization: TextCapitalization.characters,
@@ -374,9 +346,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
                         }
                       },
                     ),
-
                     const SizedBox(height: 24),
-
                     _PrimaryButton(
                       label: 'Join Workspace',
                       icon: Icons.login_rounded,
@@ -452,9 +422,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: DayFlowColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: DayFlowColors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: const Text(
@@ -504,23 +474,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
               Container(
                 padding: const EdgeInsets.all(23),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF2563EB),
-                      Color(0xFF1D4ED8),
-                      Color(0xFF1E40AF),
-                    ],
-                  ),
+                  gradient: DayFlowGradients.primary,
                   borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: primary.withValues(alpha: 0.22),
-                      blurRadius: 22,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
+                  boxShadow: DayFlowShadows.primary,
                 ),
                 child: Stack(
                   children: [
@@ -696,8 +652,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
                 ...workspaces.map((doc) {
                   final data = doc.data();
 
-                  final isOwner = data['ownerId'] ==
-                      FirebaseAuth.instance.currentUser?.uid;
+                  final isOwner =
+                      data['ownerId'] == FirebaseAuth.instance.currentUser?.uid;
 
                   final memberIds = List<String>.from(
                     data['memberIds'] ?? [],
@@ -794,27 +750,21 @@ class WorkspaceDetailPage extends StatelessWidget {
       workspaceData['memberIds'] ?? [],
     );
 
-    final workspaceName =
-        (workspaceData['name'] ?? 'Workspace').toString();
+    final workspaceName = (workspaceData['name'] ?? 'Workspace').toString();
 
-    final isDark =
-        Theme.of(context).brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final surface = isDark
-        ? const Color(0xFF1E293B)
-        : Colors.white;
+    final surface = isDark ? const Color(0xFF1E293B) : Colors.white;
 
-    final border = isDark
-        ? Colors.white.withValues(alpha: 0.07)
-        : const Color(0xFFE8EDF4);
+    final border =
+        isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFE8EDF4);
 
-    final muted =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final muted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: DayFlowColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: DayFlowColors.background,
         elevation: 0,
         scrolledUnderElevation: 0,
         title: const Text(
@@ -876,9 +826,7 @@ class WorkspaceDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 9),
                 Text(
-                  (workspaceData['description'] ?? '')
-                          .toString()
-                          .isEmpty
+                  (workspaceData['description'] ?? '').toString().isEmpty
                       ? 'No description provided.'
                       : workspaceData['description'].toString(),
                   style: TextStyle(
@@ -968,14 +916,11 @@ class WorkspaceDetailPage extends StatelessWidget {
           // INVITATION CODE
           if (isOwner) ...[
             const SizedBox(height: 28),
-
             const _DetailSectionTitle(
               title: 'Invite members',
               subtitle: 'Share your invitation code with others.',
             ),
-
             const SizedBox(height: 14),
-
             FutureBuilder<String?>(
               future: service.getInviteCode(workspaceId),
               builder: (context, snapshot) {
@@ -1030,8 +975,7 @@ class WorkspaceDetailPage extends StatelessWidget {
                           'Gagal memuat kode undangan.',
                           style: TextStyle(color: muted),
                         )
-                      else if (snapshot.hasData &&
-                          snapshot.data != null)
+                      else if (snapshot.hasData && snapshot.data != null)
                         Row(
                           children: [
                             Expanded(
@@ -1134,14 +1078,11 @@ class WorkspaceDetailPage extends StatelessWidget {
                     final doc = entry.value;
                     final member = doc.data();
 
-                    final name =
-                        (member['name'] ?? 'User').toString();
+                    final name = (member['name'] ?? 'User').toString();
 
-                    final email =
-                        (member['email'] ?? '').toString();
+                    final email = (member['email'] ?? '').toString();
 
-                    final role =
-                        (member['role'] ?? 'member').toString();
+                    final role = (member['role'] ?? 'member').toString();
 
                     return Column(
                       children: [
@@ -1152,12 +1093,9 @@ class WorkspaceDetailPage extends StatelessWidget {
                           ),
                           leading: CircleAvatar(
                             radius: 22,
-                            backgroundColor:
-                                primary.withValues(alpha: 0.10),
+                            backgroundColor: primary.withValues(alpha: 0.10),
                             child: Text(
-                              name.isNotEmpty
-                                  ? name[0].toUpperCase()
-                                  : 'U',
+                              name.isNotEmpty ? name[0].toUpperCase() : 'U',
                               style: const TextStyle(
                                 color: primary,
                                 fontWeight: FontWeight.w900,
@@ -1265,8 +1203,7 @@ class _WorkspaceCard extends StatelessWidget {
                   width: 51,
                   height: 51,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB)
-                        .withValues(alpha: 0.10),
+                    color: const Color(0xFF2563EB).withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(15),
                   ),
                   child: const Icon(
@@ -1371,8 +1308,7 @@ class _WorkspaceEmpty extends StatelessWidget {
             width: 70,
             height: 70,
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB)
-                  .withValues(alpha: 0.09),
+              color: const Color(0xFF2563EB).withValues(alpha: 0.09),
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -1634,12 +1570,10 @@ class _ModernTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark =
-        Theme.of(context).brightness == Brightness.dark;
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
-    final border = dark
-        ? Colors.white.withValues(alpha: 0.07)
-        : const Color(0xFFE8EDF4);
+    final border =
+        dark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFE8EDF4);
 
     return TextField(
       controller: controller,
@@ -1658,9 +1592,7 @@ class _ModernTextField extends StatelessWidget {
           size: 19,
         ),
         filled: true,
-        fillColor: dark
-            ? const Color(0xFF0F172A)
-            : const Color(0xFFF5F7FB),
+        fillColor: dark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FB),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 15,
           vertical: 16,
@@ -1714,8 +1646,7 @@ class _PrimaryButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(15),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2563EB)
-                  .withValues(alpha: 0.20),
+              color: const Color(0xFF2563EB).withValues(alpha: 0.20),
               blurRadius: 14,
               offset: const Offset(0, 5),
             ),

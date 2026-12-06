@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -51,7 +52,18 @@ class AuthService {
     final user = userCredential.user;
 
     if (user != null) {
-      await user.getIdToken(true);
+      // Function menetapkan custom claim role=authenticated untuk Supabase.
+      // Harus dipanggil setelah Firebase login berhasil.
+      try {
+        final callable =
+            FirebaseFunctions.instance.httpsCallable('enableSupabaseStorage');
+        await callable.call();
+        await user.getIdToken(true);
+      } on FirebaseFunctionsException catch (error) {
+        debugPrint(
+          'Gagal mengaktifkan Supabase role: ${error.code} ${error.message}',
+        );
+      }
 
       final tokenResult = await user.getIdTokenResult();
       debugPrint('Custom Claims: ${tokenResult.claims}');
@@ -89,11 +101,17 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    // Firebase dulu; kalau sudah signOut, jangan biarkan GoogleSignIn error
+    // memblokir navigasi ke halaman login.
     await _auth.signOut();
 
     if (!kIsWeb) {
-      final googleSignIn = _googleSignIn ?? GoogleSignIn();
-      await googleSignIn.signOut();
+      try {
+        final googleSignIn = _googleSignIn ?? GoogleSignIn();
+        await googleSignIn.signOut();
+      } catch (e) {
+        debugPrint('GoogleSignIn signOut error: $e');
+      }
     }
   }
 

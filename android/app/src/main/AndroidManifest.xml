@@ -4,6 +4,8 @@
     <!-- Izin akses internet -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Untuk ambil foto langsung dari kamera di chat -->
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <application
         android:label="dayflow"

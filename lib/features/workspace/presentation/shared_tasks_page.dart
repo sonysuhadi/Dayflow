@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -134,8 +133,7 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                                     assigneeId = value;
 
                                     final selected = members.where(
-                                      (member) =>
-                                          member['uid'] == value,
+                                      (member) => member['uid'] == value,
                                     );
 
                                     assigneeName = selected.isEmpty
@@ -159,8 +157,7 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                                     initialDate: DateTime.now(),
                                   );
 
-                                  if (picked != null &&
-                                      dialogContext.mounted) {
+                                  if (picked != null && dialogContext.mounted) {
                                     setDialogState(
                                       () => dueDate = picked,
                                     );
@@ -178,21 +175,18 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                   ),
                   actions: [
                     TextButton(
-                      onPressed: loading
-                          ? null
-                          : () => Navigator.pop(dialogContext),
+                      onPressed:
+                          loading ? null : () => Navigator.pop(dialogContext),
                       child: const Text('Batal'),
                     ),
                     FilledButton(
                       onPressed: loading
                           ? null
                           : () async {
-                              final title =
-                                  titleController.text.trim();
+                              final title = titleController.text.trim();
 
                               if (title.isEmpty) {
-                                ScaffoldMessenger.of(context)
-                                    .showSnackBar(
+                                ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text(
                                       'Nama tugas wajib diisi.',
@@ -237,8 +231,7 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                                   () => loading = false,
                                 );
 
-                                ScaffoldMessenger.of(context)
-                                    .showSnackBar(
+                                ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
                                       'Gagal membuat tugas: $e',
@@ -385,7 +378,6 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
           ],
         ),
       ),
-
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'dayflow_shared_tasks_add_fab',
         onPressed: _showCreateDialog,
@@ -394,7 +386,6 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
         backgroundColor: primary,
         foregroundColor: Colors.white,
       ),
-
       body: Column(
         children: [
           Padding(
@@ -404,17 +395,15 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
               child: Row(
                 children: [
                   _filterChip('all', 'Semua'),
-                  _filterChip('todo', 'To Do'),
-                  _filterChip('inProgress', 'In Progress'),
-                  _filterChip('completed', 'Completed'),
+                  _filterChip('todo', 'Akan Dikerjakan'),
+                  _filterChip('inProgress', 'Sedang Berjalan'),
+                  _filterChip('completed', 'Selesai'),
                 ],
               ),
             ),
           ),
-
           Expanded(
-            child: StreamBuilder<
-                QuerySnapshot<Map<String, dynamic>>>(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: _service.getTasks(widget.workspaceId),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
@@ -429,8 +418,7 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                   );
                 }
 
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
                     child: CircularProgressIndicator(),
                   );
@@ -474,31 +462,26 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                     final doc = tasks[index];
                     final data = doc.data();
 
-                    final status =
-                        (data['status'] ?? 'todo').toString();
+                    final status = (data['status'] ?? 'todo').toString();
 
-                    final priority =
-                        (data['priority'] ?? 'medium').toString();
+                    final priority = (data['priority'] ?? 'medium').toString();
 
                     final dueDate = data['dueDate'] as Timestamp?;
 
-                    final createdBy =
-                        data['createdBy'] == currentUid;
+                    final createdBy = data['createdBy'] == currentUid;
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
                                 Expanded(
                                   child: Text(
-                                    (data['title'] ?? 'Tanpa judul')
-                                        .toString(),
+                                    (data['title'] ?? 'Tanpa judul').toString(),
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 16,
@@ -518,7 +501,6 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                                   ),
                               ],
                             ),
-
                             if ((data['description'] ?? '')
                                 .toString()
                                 .isNotEmpty) ...[
@@ -527,9 +509,7 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                                 data['description'].toString(),
                               ),
                             ],
-
                             const SizedBox(height: 12),
-
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -543,15 +523,13 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                   ),
-                                  visualDensity:
-                                      VisualDensity.compact,
+                                  visualDensity: VisualDensity.compact,
                                 ),
                                 Chip(
                                   label: Text(
                                     'PIC: ${data['assigneeName'] ?? 'Belum ditentukan'}',
                                   ),
-                                  visualDensity:
-                                      VisualDensity.compact,
+                                  visualDensity: VisualDensity.compact,
                                 ),
                                 if (dueDate != null)
                                   Chip(
@@ -562,14 +540,11 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                                     label: Text(
                                       '${dueDate.toDate().day}/${dueDate.toDate().month}/${dueDate.toDate().year}',
                                     ),
-                                    visualDensity:
-                                        VisualDensity.compact,
+                                    visualDensity: VisualDensity.compact,
                                   ),
                               ],
                             ),
-
                             const SizedBox(height: 8),
-
                             DropdownButtonFormField<String>(
                               initialValue: status,
                               decoration: const InputDecoration(
@@ -580,15 +555,15 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                               items: const [
                                 DropdownMenuItem(
                                   value: 'todo',
-                                  child: Text('To Do'),
+                                  child: Text('Akan Dikerjakan'),
                                 ),
                                 DropdownMenuItem(
                                   value: 'inProgress',
-                                  child: Text('In Progress'),
+                                  child: Text('Sedang Berjalan'),
                                 ),
                                 DropdownMenuItem(
                                   value: 'completed',
-                                  child: Text('Completed'),
+                                  child: Text('Selesai'),
                                 ),
                               ],
                               onChanged: (value) {
@@ -597,15 +572,12 @@ class _SharedTasksPageState extends State<SharedTasksPage> {
                                 }
                               },
                             ),
-
                             const SizedBox(height: 4),
-
                             Text(
                               createdBy
                                   ? 'Dibuat oleh: Kamu'
                                   : 'Dibuat oleh: Anggota Workspace',
-                              style:
-                                  Theme.of(context).textTheme.bodySmall,
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
                         ),

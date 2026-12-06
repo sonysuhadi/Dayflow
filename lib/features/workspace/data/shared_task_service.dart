@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -9,10 +8,7 @@ class SharedTaskService {
   String get _uid => _auth.currentUser!.uid;
 
   CollectionReference<Map<String, dynamic>> _tasks(String workspaceId) {
-    return _db
-        .collection('workspaces')
-        .doc(workspaceId)
-        .collection('tasks');
+    return _db.collection('workspaces').doc(workspaceId).collection('tasks');
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getTasks(String workspaceId) {

@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -24,10 +23,7 @@ class WorkspaceChatService {
   CollectionReference<Map<String, dynamic>> _messages(
     String workspaceId,
   ) {
-    return _db
-        .collection('workspaces')
-        .doc(workspaceId)
-        .collection('messages');
+    return _db.collection('workspaces').doc(workspaceId).collection('messages');
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getMessages(

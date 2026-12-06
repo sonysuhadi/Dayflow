@@ -1,8 +1,9 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/dayflow_theme.dart';
+import '../../../core/widgets/dayflow_widgets.dart';
 import '../data/task_service.dart';
 
 class TasksPage extends StatefulWidget {
@@ -15,6 +16,9 @@ class TasksPage extends StatefulWidget {
 class _TasksPageState extends State<TasksPage> {
   final TaskService _service = TaskService();
 
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _tasksStream =
+      _service.watchTasks();
+
   String _filter = 'All';
 
   static const Color blue = Color(0xFF2563EB);
@@ -22,15 +26,12 @@ class _TasksPageState extends State<TasksPage> {
   static const Color red = Color(0xFFEF4444);
   static const Color orange = Color(0xFFF59E0B);
 
-  bool get _isDark =>
-      Theme.of(context).brightness == Brightness.dark;
+  bool get _isDark => Theme.of(context).brightness == Brightness.dark;
 
-  Color get _cardColor =>
-      _isDark ? const Color(0xFF1E293B) : Colors.white;
+  Color get _cardColor => _isDark ? const Color(0xFF1E293B) : Colors.white;
 
-  Color get _borderColor => _isDark
-      ? Colors.white.withValues(alpha: 0.07)
-      : const Color(0xFFE8EDF4);
+  Color get _borderColor =>
+      _isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFE8EDF4);
 
   // ============================================================
   // CREATE / EDIT TASK BOTTOM SHEET
@@ -48,14 +49,11 @@ class _TasksPageState extends State<TasksPage> {
       text: existing?['description'] as String? ?? '',
     );
 
-    String category =
-        existing?['category'] as String? ?? 'Personal';
+    String category = existing?['category'] as String? ?? 'Personal';
 
-    String priority =
-        existing?['priority'] as String? ?? 'Medium';
+    String priority = existing?['priority'] as String? ?? 'Medium';
 
-    DateTime? dueDate =
-        (existing?['dueDate'] as Timestamp?)?.toDate();
+    DateTime? dueDate = (existing?['dueDate'] as Timestamp?)?.toDate();
 
     final isEditing = id != null;
 
@@ -69,18 +67,14 @@ class _TasksPageState extends State<TasksPage> {
           builder: (context, setSheetState) {
             final dark = _isDark;
 
-            final surface = dark
-                ? const Color(0xFF172033)
-                : Colors.white;
+            final surface = dark ? const Color(0xFF172033) : Colors.white;
 
-            final fieldColor = dark
-                ? const Color(0xFF0F172A)
-                : const Color(0xFFF5F7FB);
+            final fieldColor =
+                dark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FB);
 
             return Container(
               constraints: BoxConstraints(
-                maxHeight:
-                    MediaQuery.of(context).size.height * 0.90,
+                maxHeight: MediaQuery.of(context).size.height * 0.90,
               ),
               decoration: BoxDecoration(
                 color: surface,
@@ -98,9 +92,7 @@ class _TasksPageState extends State<TasksPage> {
                     width: 38,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: dark
-                          ? Colors.white24
-                          : const Color(0xFFD5DCE7),
+                      color: dark ? Colors.white24 : const Color(0xFFD5DCE7),
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
@@ -125,8 +117,7 @@ class _TasksPageState extends State<TasksPage> {
                                 Color(0xFF2563EB),
                               ],
                             ),
-                            borderRadius:
-                                BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(16),
                           ),
                           child: const Icon(
                             Icons.add_task_rounded,
@@ -137,13 +128,10 @@ class _TasksPageState extends State<TasksPage> {
                         const SizedBox(width: 13),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                isEditing
-                                    ? 'Edit task'
-                                    : 'Create new task',
+                                isEditing ? 'Edit tugas' : 'Buat tugas baru',
                                 style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w900,
@@ -153,8 +141,8 @@ class _TasksPageState extends State<TasksPage> {
                               const SizedBox(height: 4),
                               Text(
                                 isEditing
-                                    ? 'Update your task details'
-                                    : 'Add something to your day',
+                                    ? 'Perbarui detail tugasmu'
+                                    : 'Tambahkan sesuatu untuk harimu',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppTheme.muted,
@@ -164,13 +152,11 @@ class _TasksPageState extends State<TasksPage> {
                           ),
                         ),
                         IconButton(
-                          onPressed: () =>
-                              Navigator.pop(sheetContext, false),
+                          onPressed: () => Navigator.pop(sheetContext, false),
                           style: IconButton.styleFrom(
                             backgroundColor: fieldColor,
                             shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                           icon: const Icon(
@@ -195,32 +181,28 @@ class _TasksPageState extends State<TasksPage> {
                         22,
                         22,
                         22 +
-                            MediaQuery.of(context)
-                                .viewInsets
-                                .bottom,
+                            MediaQuery.of(context).viewInsets.bottom +
+                            MediaQuery.of(context).padding.bottom,
                       ),
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const _SheetSectionLabel(
-                            title: 'Task name',
-                            subtitle:
-                                'What do you need to accomplish?',
+                            title: 'Nama tugas',
+                            subtitle: 'Apa yang ingin kamu selesaikan?',
                           ),
                           const SizedBox(height: 10),
 
                           TextField(
                             controller: titleController,
                             autofocus: !isEditing,
-                            textCapitalization:
-                                TextCapitalization.sentences,
+                            textCapitalization: TextCapitalization.sentences,
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                             ),
                             decoration: _inputDecoration(
-                              'e.g. Complete project assignment',
+                              'mis. Menyelesaikan tugas proyek',
                               Icons.edit_note_rounded,
                             ),
                           ),
@@ -228,20 +210,18 @@ class _TasksPageState extends State<TasksPage> {
                           const SizedBox(height: 22),
 
                           const _SheetSectionLabel(
-                            title: 'Description',
-                            subtitle:
-                                'Add more details (optional)',
+                            title: 'Deskripsi',
+                            subtitle: 'Tambahkan detail (opsional)',
                           ),
                           const SizedBox(height: 10),
 
                           TextField(
                             controller: descriptionController,
                             maxLines: 3,
-                            textCapitalization:
-                                TextCapitalization.sentences,
+                            textCapitalization: TextCapitalization.sentences,
                             style: const TextStyle(fontSize: 13),
                             decoration: _inputDecoration(
-                              'Write a short description...',
+                              'Tulis deskripsi singkat...',
                               Icons.notes_rounded,
                             ),
                           ),
@@ -249,8 +229,8 @@ class _TasksPageState extends State<TasksPage> {
                           const SizedBox(height: 24),
 
                           const _SheetSectionLabel(
-                            title: 'Category',
-                            subtitle: 'Organize your task',
+                            title: 'Kategori',
+                            subtitle: 'Kelompokkan tugasmu',
                           ),
                           const SizedBox(height: 12),
 
@@ -259,7 +239,7 @@ class _TasksPageState extends State<TasksPage> {
                             runSpacing: 9,
                             children: [
                               _TaskChoiceChip(
-                                label: 'Personal',
+                                label: 'Pribadi',
                                 icon: Icons.person_outline_rounded,
                                 selected: category == 'Personal',
                                 onTap: () {
@@ -269,7 +249,7 @@ class _TasksPageState extends State<TasksPage> {
                                 },
                               ),
                               _TaskChoiceChip(
-                                label: 'Academic',
+                                label: 'Akademik',
                                 icon: Icons.school_outlined,
                                 selected: category == 'Academic',
                                 onTap: () {
@@ -279,7 +259,7 @@ class _TasksPageState extends State<TasksPage> {
                                 },
                               ),
                               _TaskChoiceChip(
-                                label: 'Work',
+                                label: 'Kerja',
                                 icon: Icons.work_outline_rounded,
                                 selected: category == 'Work',
                                 onTap: () {
@@ -289,7 +269,27 @@ class _TasksPageState extends State<TasksPage> {
                                 },
                               ),
                               _TaskChoiceChip(
-                                label: 'Other',
+                                label: 'Rapat',
+                                icon: Icons.groups_outlined,
+                                selected: category == 'Meeting',
+                                onTap: () {
+                                  setSheetState(() {
+                                    category = 'Meeting';
+                                  });
+                                },
+                              ),
+                              _TaskChoiceChip(
+                                label: 'Acara',
+                                icon: Icons.celebration_outlined,
+                                selected: category == 'Event',
+                                onTap: () {
+                                  setSheetState(() {
+                                    category = 'Event';
+                                  });
+                                },
+                              ),
+                              _TaskChoiceChip(
+                                label: 'Lainnya',
                                 icon: Icons.grid_view_rounded,
                                 selected: category == 'Other',
                                 onTap: () {
@@ -304,9 +304,8 @@ class _TasksPageState extends State<TasksPage> {
                           const SizedBox(height: 24),
 
                           const _SheetSectionLabel(
-                            title: 'Priority',
-                            subtitle:
-                                'How important is this task?',
+                            title: 'Prioritas',
+                            subtitle: 'Seberapa penting tugas ini?',
                           ),
                           const SizedBox(height: 12),
 
@@ -314,7 +313,7 @@ class _TasksPageState extends State<TasksPage> {
                             children: [
                               Expanded(
                                 child: _PriorityChoice(
-                                  label: 'Low',
+                                  label: 'Rendah',
                                   color: green,
                                   selected: priority == 'Low',
                                   onTap: () {
@@ -327,7 +326,7 @@ class _TasksPageState extends State<TasksPage> {
                               const SizedBox(width: 9),
                               Expanded(
                                 child: _PriorityChoice(
-                                  label: 'Medium',
+                                  label: 'Sedang',
                                   color: orange,
                                   selected: priority == 'Medium',
                                   onTap: () {
@@ -340,7 +339,7 @@ class _TasksPageState extends State<TasksPage> {
                               const SizedBox(width: 9),
                               Expanded(
                                 child: _PriorityChoice(
-                                  label: 'High',
+                                  label: 'Tinggi',
                                   color: red,
                                   selected: priority == 'High',
                                   onTap: () {
@@ -355,109 +354,255 @@ class _TasksPageState extends State<TasksPage> {
 
                           const SizedBox(height: 24),
 
-                          const _SheetSectionLabel(
-                            title: 'Deadline',
-                            subtitle:
-                                'When should this be completed?',
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: _SheetSectionLabel(
+                                  title: 'Tenggat',
+                                  subtitle: 'Kapan ini harus diselesaikan?',
+                                ),
+                              ),
+                              if (dueDate != null)
+                                TextButton(
+                                  onPressed: () {
+                                    setSheetState(() => dueDate = null);
+                                  },
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: red,
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  child: const Text('Hapus'),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 12),
 
-                          InkWell(
-                            onTap: () async {
-                              final now = DateTime.now();
-
-                              final picked = await showDatePicker(
-                                context: context,
-                                initialDate: dueDate ?? now,
-                                firstDate:
-                                    DateTime(now.year - 5),
-                                lastDate: DateTime(2100),
-                              );
-
-                              if (picked != null) {
-                                setSheetState(() {
-                                  dueDate = picked;
-                                });
-                              }
-                            },
-                            borderRadius:
-                                BorderRadius.circular(17),
-                            child: Container(
-                              padding: const EdgeInsets.all(15),
-                              decoration: BoxDecoration(
-                                color: fieldColor,
-                                borderRadius:
-                                    BorderRadius.circular(17),
-                                border: Border.all(
-                                  color: _borderColor,
-                                ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            decoration: BoxDecoration(
+                              color: fieldColor,
+                              borderRadius: BorderRadius.circular(17),
+                              border: Border.all(
+                                color: _borderColor,
                               ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 43,
-                                    height: 43,
-                                    decoration: BoxDecoration(
-                                      color: blue.withValues(
-                                        alpha: 0.11,
-                                      ),
-                                      borderRadius:
-                                          BorderRadius.circular(13),
-                                    ),
-                                    child: const Icon(
-                                      Icons.calendar_month_rounded,
-                                      color: blue,
-                                    ),
+                            ),
+                            child: Column(
+                              children: [
+                                InkWell(
+                                  onTap: () async {
+                                    final now = DateTime.now();
+                                    final initialDate = dueDate ??
+                                        DateTime(
+                                          now.year,
+                                          now.month,
+                                          now.day,
+                                          9,
+                                        );
+
+                                    final pickedDate = await showDatePicker(
+                                      context: sheetContext,
+                                      initialDate: initialDate,
+                                      firstDate: DateTime(now.year - 5),
+                                      lastDate: DateTime(2100),
+                                    );
+
+                                    if (pickedDate == null ||
+                                        !sheetContext.mounted) {
+                                      return;
+                                    }
+
+                                    final initialTime = dueDate != null
+                                        ? TimeOfDay.fromDateTime(dueDate!)
+                                        : const TimeOfDay(hour: 9, minute: 0);
+
+                                    final pickedTime = await showTimePicker(
+                                      context: sheetContext,
+                                      initialTime: initialTime,
+                                    );
+
+                                    if (!sheetContext.mounted) return;
+
+                                    setSheetState(() {
+                                      dueDate = DateTime(
+                                        pickedDate.year,
+                                        pickedDate.month,
+                                        pickedDate.day,
+                                        pickedTime?.hour ?? initialTime.hour,
+                                        pickedTime?.minute ??
+                                            initialTime.minute,
+                                      );
+                                    });
+                                  },
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(13),
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    child: Row(
                                       children: [
-                                        Text(
-                                          dueDate == null
-                                              ? 'No deadline'
-                                              : '${dueDate!.day}/${dueDate!.month}/${dueDate!.year}',
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight:
-                                                FontWeight.w800,
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            color: blue.withValues(alpha: 0.11),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                          ),
+                                          child: const Icon(
+                                            Icons.calendar_month_rounded,
+                                            color: blue,
+                                            size: 21,
                                           ),
                                         ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          dueDate == null
-                                              ? 'Tap to set a deadline'
-                                              : 'Task deadline selected',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppTheme.muted,
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                'Tanggal',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: 0.4,
+                                                  color: AppTheme.muted,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                dueDate == null
+                                                    ? 'Pilih tanggal'
+                                                    : _formatDeadlineDate(
+                                                        dueDate!,
+                                                      ),
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: dueDate == null
+                                                      ? AppTheme.muted
+                                                      : null,
+                                                ),
+                                              ),
+                                            ],
                                           ),
+                                        ),
+                                        const Icon(
+                                          Icons.chevron_right_rounded,
+                                          color: AppTheme.muted,
+                                          size: 20,
                                         ),
                                       ],
                                     ),
                                   ),
-                                  if (dueDate != null)
-                                    IconButton(
-                                      onPressed: () {
-                                        setSheetState(() {
-                                          dueDate = null;
-                                        });
-                                      },
-                                      icon: const Icon(
-                                        Icons.close_rounded,
-                                        size: 18,
-                                        color: AppTheme.muted,
+                                ),
+                                Divider(
+                                  height: 1,
+                                  color: _borderColor.withValues(alpha: 0.7),
+                                ),
+                                InkWell(
+                                  onTap: dueDate == null
+                                      ? null
+                                      : () async {
+                                          final current = dueDate!;
+
+                                          final picked = await showTimePicker(
+                                            context: sheetContext,
+                                            initialTime: TimeOfDay.fromDateTime(
+                                              current,
+                                            ),
+                                          );
+
+                                          if (picked == null ||
+                                              !sheetContext.mounted) {
+                                            return;
+                                          }
+
+                                          setSheetState(() {
+                                            dueDate = DateTime(
+                                              current.year,
+                                              current.month,
+                                              current.day,
+                                              picked.hour,
+                                              picked.minute,
+                                            );
+                                          });
+                                        },
+                                  borderRadius: const BorderRadius.vertical(
+                                    bottom: Radius.circular(13),
+                                  ),
+                                  child: Opacity(
+                                    opacity: dueDate == null ? 0.55 : 1,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
                                       ),
-                                    )
-                                  else
-                                    const Icon(
-                                      Icons.chevron_right_rounded,
-                                      color: AppTheme.muted,
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF8B5CF6)
+                                                  .withValues(alpha: 0.11),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: const Icon(
+                                              Icons.schedule_rounded,
+                                              color: Color(0xFF8B5CF6),
+                                              size: 21,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                const Text(
+                                                  'Jam',
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w800,
+                                                    letterSpacing: 0.4,
+                                                    color: AppTheme.muted,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 3),
+                                                Text(
+                                                  dueDate == null
+                                                      ? 'Pilih tanggal dulu'
+                                                      : _formatTaskTime(
+                                                          dueDate!),
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: dueDate == null
+                                                        ? AppTheme.muted
+                                                        : null,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Icon(
+                                            dueDate == null
+                                                ? Icons.lock_clock_rounded
+                                                : Icons.chevron_right_rounded,
+                                            color: AppTheme.muted,
+                                            size: 20,
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                ],
-                              ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
 
@@ -469,15 +614,13 @@ class _TasksPageState extends State<TasksPage> {
                             height: 54,
                             child: DecoratedBox(
                               decoration: BoxDecoration(
-                                gradient:
-                                    const LinearGradient(
+                                gradient: const LinearGradient(
                                   colors: [
                                     Color(0xFF3B82F6),
                                     Color(0xFF2563EB),
                                   ],
                                 ),
-                                borderRadius:
-                                    BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(16),
                                 boxShadow: [
                                   BoxShadow(
                                     color: blue.withValues(
@@ -490,11 +633,8 @@ class _TasksPageState extends State<TasksPage> {
                               ),
                               child: ElevatedButton.icon(
                                 onPressed: () {
-                                  if (titleController.text
-                                      .trim()
-                                      .isEmpty) {
-                                    ScaffoldMessenger.of(context)
-                                        .showSnackBar(
+                                  if (titleController.text.trim().isEmpty) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
                                         content: Text(
                                           'Judul tugas wajib diisi.',
@@ -510,13 +650,11 @@ class _TasksPageState extends State<TasksPage> {
                                   );
                                 },
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor:
-                                      Colors.transparent,
+                                  backgroundColor: Colors.transparent,
                                   foregroundColor: Colors.white,
                                   shadowColor: Colors.transparent,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius:
-                                        BorderRadius.circular(16),
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
                                 ),
                                 icon: Icon(
@@ -526,9 +664,7 @@ class _TasksPageState extends State<TasksPage> {
                                   size: 19,
                                 ),
                                 label: Text(
-                                  isEditing
-                                      ? 'Save changes'
-                                      : 'Create task',
+                                  isEditing ? 'Simpan perubahan' : 'Buat tugas',
                                   style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
@@ -549,8 +685,7 @@ class _TasksPageState extends State<TasksPage> {
       },
     );
 
-    if (result == true &&
-        titleController.text.trim().isNotEmpty) {
+    if (result == true && titleController.text.trim().isNotEmpty) {
       try {
         if (id == null) {
           await _service.addTask(
@@ -566,9 +701,7 @@ class _TasksPageState extends State<TasksPage> {
             'description': descriptionController.text.trim(),
             'category': category,
             'priority': priority,
-            'dueDate': dueDate == null
-                ? null
-                : Timestamp.fromDate(dueDate!),
+            'dueDate': dueDate == null ? null : Timestamp.fromDate(dueDate!),
           });
         }
       } catch (e) {
@@ -598,9 +731,7 @@ class _TasksPageState extends State<TasksPage> {
         color: AppTheme.muted,
       ),
       filled: true,
-      fillColor: _isDark
-          ? const Color(0xFF0F172A)
-          : const Color(0xFFF5F7FB),
+      fillColor: _isDark ? const Color(0xFF0F172A) : const Color(0xFFF5F7FB),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 15,
         vertical: 16,
@@ -636,16 +767,16 @@ class _TasksPageState extends State<TasksPage> {
           borderRadius: BorderRadius.circular(22),
         ),
         title: const Text(
-          'Delete task?',
+          'Hapus tugas?',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         content: const Text(
-          'This task will be permanently deleted.',
+          'Tugas ini akan dihapus permanen.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: const Text('Batal'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -653,7 +784,7 @@ class _TasksPageState extends State<TasksPage> {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: const Text('Hapus'),
           ),
         ],
       ),
@@ -693,21 +824,21 @@ class _TasksPageState extends State<TasksPage> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showTaskDialog(),
-        backgroundColor: blue,
-        foregroundColor: Colors.white,
-        elevation: 5,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text(
-          'Add task',
-          style: TextStyle(fontWeight: FontWeight.w700),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(
+          bottom: 62 + (bottomInset < 10 ? 10 : bottomInset),
+        ),
+        child: DayFlowFab(
+          onPressed: () => _showTaskDialog(),
+          icon: Icons.add_rounded,
         ),
       ),
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: _service.watchTasks(),
+        stream: _tasksStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
@@ -721,8 +852,7 @@ class _TasksPageState extends State<TasksPage> {
             );
           }
 
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(),
             );
@@ -730,15 +860,16 @@ class _TasksPageState extends State<TasksPage> {
 
           final docs = snapshot.data?.docs ?? [];
 
-          final completed = docs.where(
-            (doc) => doc.data()['isCompleted'] == true,
-          ).length;
+          final completed = docs
+              .where(
+                (doc) => doc.data()['isCompleted'] == true,
+              )
+              .length;
 
           final active = docs.length - completed;
 
           final visible = docs.where((doc) {
-            final done =
-                doc.data()['isCompleted'] == true;
+            final done = doc.data()['isCompleted'] == true;
 
             if (_filter == 'Active') return !done;
             if (_filter == 'Completed') return done;
@@ -747,45 +878,18 @@ class _TasksPageState extends State<TasksPage> {
           }).toList();
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(
-              20,
-              14,
-              20,
-              120,
-            ),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 130),
             children: [
-              const Text(
-                'Manage your activities',
-                style: TextStyle(
-                  color: AppTheme.muted,
-                  fontSize: 13,
-                ),
+              const DayFlowPageHeader(
+                title: 'Tugas Saya',
+                subtitle: 'Tetap terorganisir dan selesaikan semua.',
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'My Tasks',
-                style: TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -1,
-                ),
-              ),
-              const SizedBox(height: 5),
-              const Text(
-                'Stay organized and get things done.',
-                style: TextStyle(
-                  color: AppTheme.muted,
-                  fontSize: 12,
-                ),
-              ),
-
               const SizedBox(height: 24),
-
               // Statistics
               Row(
                 children: [
                   _StatCard(
-                    label: 'Total tasks',
+                    label: 'Total tugas',
                     value: '${docs.length}',
                     icon: Icons.list_alt_rounded,
                     color: blue,
@@ -794,7 +898,7 @@ class _TasksPageState extends State<TasksPage> {
                   ),
                   const SizedBox(width: 12),
                   _StatCard(
-                    label: 'Completed',
+                    label: 'Selesai',
                     value: '$completed',
                     icon: Icons.check_circle_rounded,
                     color: green,
@@ -835,11 +939,10 @@ class _TasksPageState extends State<TasksPage> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Tasks in progress',
+                            'Tugas sedang berjalan',
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 12,
@@ -868,6 +971,15 @@ class _TasksPageState extends State<TasksPage> {
                 ),
               ),
 
+              const SizedBox(height: 12),
+
+              DayFlowProgressBar(
+                value: docs.isEmpty ? 0 : completed / docs.length,
+                height: 8,
+                gradient: DayFlowGradients.button,
+                trackColor: blue.withValues(alpha: 0.10),
+              ),
+
               const SizedBox(height: 27),
 
               // Task list header
@@ -875,7 +987,7 @@ class _TasksPageState extends State<TasksPage> {
                 children: [
                   const Expanded(
                     child: Text(
-                      'Your activities',
+                      'Aktivitas kamu',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
@@ -907,7 +1019,7 @@ class _TasksPageState extends State<TasksPage> {
                 child: Row(
                   children: [
                     _FilterButton(
-                      label: 'All',
+                      label: 'Semua',
                       count: docs.length,
                       selected: _filter == 'All',
                       onTap: () {
@@ -915,7 +1027,7 @@ class _TasksPageState extends State<TasksPage> {
                       },
                     ),
                     _FilterButton(
-                      label: 'Active',
+                      label: 'Aktif',
                       count: active,
                       selected: _filter == 'Active',
                       onTap: () {
@@ -923,7 +1035,7 @@ class _TasksPageState extends State<TasksPage> {
                       },
                     ),
                     _FilterButton(
-                      label: 'Done',
+                      label: 'Selesai',
                       count: completed,
                       selected: _filter == 'Completed',
                       onTap: () {
@@ -947,23 +1059,17 @@ class _TasksPageState extends State<TasksPage> {
               else
                 ...visible.map((doc) {
                   final task = doc.data();
-                  final done =
-                      task['isCompleted'] == true;
+                  final done = task['isCompleted'] == true;
 
-                  final due =
-                      (task['dueDate'] as Timestamp?)?.toDate();
+                  final due = (task['dueDate'] as Timestamp?)?.toDate();
 
-                  final priority =
-                      task['priority'] as String? ?? 'Medium';
+                  final priority = task['priority'] as String? ?? 'Medium';
 
                   return _TaskItem(
-                    title:
-                        task['title'] as String? ?? 'Untitled',
-                    category:
-                        task['category'] as String? ?? 'Personal',
+                    title: task['title'] as String? ?? 'Tanpa judul',
+                    category: task['category'] as String? ?? 'Personal',
                     priority: priority,
-                    priorityColor:
-                        _priorityColor(priority),
+                    priorityColor: _priorityColor(priority),
                     dueDate: due,
                     completed: done,
                     cardColor: _cardColor,
@@ -1054,8 +1160,7 @@ class _TaskChoiceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark =
-        Theme.of(context).brightness == Brightness.dark;
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
     return InkWell(
       onTap: onTap,
@@ -1068,8 +1173,7 @@ class _TaskChoiceChip extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF2563EB)
-                  .withValues(alpha: 0.10)
+              ? const Color(0xFF2563EB).withValues(alpha: 0.10)
               : dark
                   ? const Color(0xFF0F172A)
                   : Colors.white,
@@ -1077,8 +1181,7 @@ class _TaskChoiceChip extends StatelessWidget {
           border: Border.all(
             color: selected
                 ? const Color(0xFF2563EB)
-                : const Color(0xFF64748B)
-                    .withValues(alpha: 0.18),
+                : const Color(0xFF64748B).withValues(alpha: 0.18),
           ),
         ),
         child: Row(
@@ -1087,9 +1190,7 @@ class _TaskChoiceChip extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: selected
-                  ? const Color(0xFF2563EB)
-                  : AppTheme.muted,
+              color: selected ? const Color(0xFF2563EB) : AppTheme.muted,
             ),
             const SizedBox(width: 7),
             Text(
@@ -1099,9 +1200,7 @@ class _TaskChoiceChip extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 color: selected
                     ? const Color(0xFF2563EB)
-                    : Theme.of(context)
-                        .colorScheme
-                        .onSurface,
+                    : Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ],
@@ -1138,9 +1237,7 @@ class _PriorityChoice extends StatelessWidget {
           ),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected
-                ? color
-                : color.withValues(alpha: 0.18),
+            color: selected ? color : color.withValues(alpha: 0.18),
             width: selected ? 1.4 : 1,
           ),
         ),
@@ -1268,9 +1365,8 @@ class _FilterButton extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 11),
           decoration: BoxDecoration(
-            color: selected
-                ? const Color(0xFF2563EB)
-                : Colors.transparent,
+            gradient: selected ? DayFlowGradients.button : null,
+            color: selected ? null : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -1283,9 +1379,7 @@ class _FilterButton extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   color: selected
                       ? Colors.white
-                      : Theme.of(context)
-                          .colorScheme
-                          .onSurface,
+                      : Theme.of(context).colorScheme.onSurface,
                 ),
               ),
               const SizedBox(width: 5),
@@ -1294,9 +1388,7 @@ class _FilterButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: selected
-                      ? Colors.white70
-                      : AppTheme.muted,
+                  color: selected ? Colors.white70 : AppTheme.muted,
                 ),
               ),
             ],
@@ -1340,21 +1432,58 @@ class _TaskItem extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
+  String get _categoryLabel {
+    switch (category) {
+      case 'Task':
+        return 'Tugas';
+      case 'Event':
+        return 'Acara';
+      case 'Meeting':
+        return 'Rapat';
+      case 'Personal':
+        return 'Pribadi';
+      case 'Academic':
+        return 'Akademik';
+      case 'Work':
+        return 'Kerja';
+      case 'Other':
+        return 'Lainnya';
+      default:
+        return category;
+    }
+  }
+
+  String get _priorityLabel {
+    switch (priority.toLowerCase()) {
+      case 'high':
+        return 'Tinggi';
+      case 'low':
+        return 'Rendah';
+      default:
+        return 'Sedang';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final hasTime =
+        dueDate != null && (dueDate!.hour != 0 || dueDate!.minute != 0);
     final isOverdue = !completed &&
         dueDate != null &&
-        DateTime(
-          dueDate!.year,
-          dueDate!.month,
-          dueDate!.day,
-        ).isBefore(
-          DateTime(
-            DateTime.now().year,
-            DateTime.now().month,
-            DateTime.now().day,
-          ),
-        );
+        (hasTime
+            ? dueDate!.isBefore(now)
+            : DateTime(
+                dueDate!.year,
+                dueDate!.month,
+                dueDate!.day,
+              ).isBefore(
+                DateTime(
+                  now.year,
+                  now.month,
+                  now.day,
+                ),
+              ));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 11),
@@ -1362,6 +1491,7 @@ class _TaskItem extends StatelessWidget {
         color: cardColor,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: borderColor),
+        boxShadow: DayFlowShadows.soft,
       ),
       child: InkWell(
         onTap: onTap,
@@ -1370,20 +1500,15 @@ class _TaskItem extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(13, 14, 7, 14),
           child: Row(
             children: [
-              Checkbox(
-                value: completed,
-                onChanged: (value) =>
-                    onToggle(value ?? false),
-                activeColor: const Color(0xFF16A34A),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
-                ),
+              DayFlowCheckbox(
+                checked: completed,
+                onChanged: onToggle,
+                size: 24,
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
@@ -1392,25 +1517,21 @@ class _TaskItem extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        decoration: completed
-                            ? TextDecoration.lineThrough
-                            : null,
+                        decoration:
+                            completed ? TextDecoration.lineThrough : null,
                         color: completed
                             ? AppTheme.muted
-                            : Theme.of(context)
-                                .colorScheme
-                                .onSurface,
+                            : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 7),
                     Wrap(
                       spacing: 7,
                       runSpacing: 6,
-                      crossAxisAlignment:
-                          WrapCrossAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          category,
+                          _categoryLabel,
                           style: const TextStyle(
                             fontSize: 10,
                             color: AppTheme.muted,
@@ -1425,7 +1546,7 @@ class _TaskItem extends StatelessWidget {
                           ),
                         ),
                         _Tag(
-                          label: priority,
+                          label: _priorityLabel,
                           color: priorityColor,
                         ),
                       ],
@@ -1443,8 +1564,9 @@ class _TaskItem extends StatelessWidget {
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            '${dueDate!.day}/${dueDate!.month}/${dueDate!.year}'
-                            '${isOverdue ? ' · Overdue' : ''}',
+                            '${_formatDeadlineDate(dueDate!)}'
+                            '${hasTime ? ' · ${_formatTaskTime(dueDate!)}' : ''}'
+                            '${isOverdue ? ' · Terlambat' : ''}',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -1460,7 +1582,7 @@ class _TaskItem extends StatelessWidget {
                 ),
               ),
               PopupMenuButton<String>(
-                tooltip: 'Task options',
+                tooltip: 'Opsi tugas',
                 icon: const Icon(
                   Icons.more_vert_rounded,
                   color: AppTheme.muted,
@@ -1476,7 +1598,7 @@ class _TaskItem extends StatelessWidget {
                       children: [
                         Icon(Icons.edit_outlined, size: 19),
                         SizedBox(width: 10),
-                        Text('Edit task'),
+                        Text('Edit tugas'),
                       ],
                     ),
                   ),
@@ -1490,7 +1612,7 @@ class _TaskItem extends StatelessWidget {
                           size: 19,
                         ),
                         SizedBox(width: 10),
-                        Text('Delete task'),
+                        Text('Hapus tugas'),
                       ],
                     ),
                   ),
@@ -1560,16 +1682,16 @@ class _EmptyTasks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = filter == 'Completed'
-        ? 'No completed tasks yet'
+        ? 'Belum ada tugas yang selesai'
         : filter == 'Active'
-            ? 'All tasks completed!'
-            : 'Your task list is empty';
+            ? 'Semua tugas selesai!'
+            : 'Daftar tugas kamu kosong';
 
     final subtitle = filter == 'Completed'
-        ? 'Completed tasks will appear here.'
+        ? 'Tugas yang selesai akan muncul di sini.'
         : filter == 'Active'
-            ? 'You have nothing left to do.'
-            : 'Start organizing your day by creating a task.';
+            ? 'Kamu tidak punya tugas tersisa.'
+            : 'Mulai atur harimu dengan membuat tugas.';
 
     return Container(
       margin: const EdgeInsets.only(top: 15),
@@ -1585,8 +1707,7 @@ class _EmptyTasks extends StatelessWidget {
             width: 65,
             height: 65,
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB)
-                  .withValues(alpha: 0.10),
+              color: const Color(0xFF2563EB).withValues(alpha: 0.10),
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -1614,21 +1735,41 @@ class _EmptyTasks extends StatelessWidget {
           ),
           if (filter != 'Completed') ...[
             const SizedBox(height: 17),
-            FilledButton.icon(
+            DayFlowGradientButton(
+              label: 'Buat tugas',
+              icon: Icons.add_rounded,
+              height: 44,
+              expand: false,
               onPressed: onAdd,
-              icon: const Icon(
-                Icons.add_rounded,
-                size: 18,
-              ),
-              label: const Text('Create task'),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
-                foregroundColor: Colors.white,
-              ),
             ),
           ],
         ],
       ),
     );
   }
+}
+
+const List<String> _deadlineMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+String _formatDeadlineDate(DateTime date) {
+  return '${date.day} ${_deadlineMonths[date.month - 1]} ${date.year}';
+}
+
+String _formatTaskTime(DateTime date) {
+  final hour = date.hour.toString().padLeft(2, '0');
+  final minute = date.minute.toString().padLeft(2, '0');
+  return '$hour:$minute';
 }

@@ -1,4 +1,3 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -245,9 +244,7 @@ class _AuthPageState extends State<AuthPage> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 17),
-
                 Row(
                   children: [
                     _featureCard(
@@ -263,9 +260,7 @@ class _AuthPageState extends State<AuthPage> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 13),
-
                 _placeholderLine(130),
                 const SizedBox(height: 7),
                 _placeholderLine(85),
@@ -520,15 +515,15 @@ class _AuthPageState extends State<AuthPage> {
                     const SizedBox(height: 18),
 
                     // Security information
-                    Row(
+                    const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.shield_outlined,
                           size: 16,
                           color: Color(0xFF64748B),
                         ),
-                        const SizedBox(width: 7),
+                        SizedBox(width: 7),
                         Flexible(
                           child: Text(
                             'Login aman menggunakan akun Google.',
@@ -545,8 +540,8 @@ class _AuthPageState extends State<AuthPage> {
                     const SizedBox(height: 26),
 
                     // Footer
-                    Text.rich(
-                      const TextSpan(
+                    const Text.rich(
+                      TextSpan(
                         style: TextStyle(
                           color: secondary,
                           fontSize: 11,

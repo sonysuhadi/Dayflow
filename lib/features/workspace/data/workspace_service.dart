@@ -1,4 +1,3 @@
-
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -23,9 +22,7 @@ class WorkspaceService {
       _db.collection('inviteCodes');
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getWorkspaces() {
-    return _workspaces
-        .where('memberIds', arrayContains: _uid)
-        .snapshots();
+    return _workspaces.where('memberIds', arrayContains: _uid).snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getMembers(
@@ -73,8 +70,7 @@ class WorkspaceService {
     final code = await _generateInviteCode();
     final workspaceRef = _workspaces.doc();
     final inviteRef = _inviteCodes.doc(code);
-    final memberRef =
-        workspaceRef.collection('members').doc(user.uid);
+    final memberRef = workspaceRef.collection('members').doc(user.uid);
 
     final batch = _db.batch();
 
@@ -147,8 +143,7 @@ class WorkspaceService {
         throw Exception('Kamu sudah bergabung di Workspace ini.');
       }
 
-      final memberRef =
-          workspaceRef.collection('members').doc(user.uid);
+      final memberRef = workspaceRef.collection('members').doc(user.uid);
 
       transaction.update(workspaceRef, {
         'memberIds': FieldValue.arrayUnion([user.uid]),

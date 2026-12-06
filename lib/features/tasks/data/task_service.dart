@@ -43,7 +43,9 @@ class TaskService {
   }
 
   Future<void> updateTask(String id, Map<String, dynamic> changes) async {
-    await _tasks.doc(id).update({...changes, 'updatedAt': FieldValue.serverTimestamp()});
+    await _tasks
+        .doc(id)
+        .update({...changes, 'updatedAt': FieldValue.serverTimestamp()});
   }
 
   Future<void> setCompleted(String id, bool completed) =>

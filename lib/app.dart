@@ -12,6 +12,8 @@ class DayFlowApp extends StatelessWidget {
       title: 'DayFlow',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      // DayFlow selalu memakai tema terang sesuai permintaan.
+      themeMode: ThemeMode.light,
       home: const AuthGate(),
     );
   }

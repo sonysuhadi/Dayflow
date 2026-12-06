@@ -1,4 +1,3 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -25,9 +24,8 @@ class SupabaseTest {
 
       final supabase = Supabase.instance.client;
 
-      final result = await supabase.storage
-          .from('dayflow-files')
-          .list(path: user.uid);
+      final result =
+          await supabase.storage.from('dayflow-files').list(path: user.uid);
 
       debugPrint('Supabase: Berhasil mengakses bucket');
       debugPrint('Jumlah file: ${result.length}');

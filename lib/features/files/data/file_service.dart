@@ -1,4 +1,3 @@
-
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -15,6 +14,8 @@ class DayFlowFile {
   final int size;
   final String? mimeType;
   final DateTime createdAt;
+  final String folderId;
+  final int? order;
 
   const DayFlowFile({
     required this.id,
@@ -23,6 +24,8 @@ class DayFlowFile {
     required this.size,
     required this.mimeType,
     required this.createdAt,
+    this.folderId = '',
+    this.order,
   });
 
   factory DayFlowFile.fromMap(
@@ -33,13 +36,38 @@ class DayFlowFile {
 
     return DayFlowFile(
       id: id,
-      name: map['name'] as String? ?? 'Untitled',
+      name: map['name'] as String? ?? 'Tanpa judul',
       path: map['path'] as String? ?? '',
       size: (map['size'] as num?)?.toInt() ?? 0,
       mimeType: map['mimeType'] as String?,
-      createdAt: timestamp is Timestamp
-          ? timestamp.toDate()
-          : DateTime.now(),
+      createdAt: timestamp is Timestamp ? timestamp.toDate() : DateTime.now(),
+      folderId: map['folderId'] as String? ?? '',
+      order: (map['order'] as num?)?.toInt(),
+    );
+  }
+}
+
+class DayFlowFolder {
+  final String id;
+  final String name;
+  final DateTime createdAt;
+
+  const DayFlowFolder({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+  });
+
+  factory DayFlowFolder.fromMap(
+    String id,
+    Map<String, dynamic> map,
+  ) {
+    final timestamp = map['createdAt'];
+
+    return DayFlowFolder(
+      id: id,
+      name: map['name'] as String? ?? 'Folder',
+      createdAt: timestamp is Timestamp ? timestamp.toDate() : DateTime.now(),
     );
   }
 }
@@ -71,10 +99,11 @@ class FileService {
   }
 
   CollectionReference<Map<String, dynamic>> get _filesCollection {
-    return _firestore
-        .collection('users')
-        .doc(_uid)
-        .collection('files');
+    return _firestore.collection('users').doc(_uid).collection('files');
+  }
+
+  CollectionReference<Map<String, dynamic>> get _foldersCollection {
+    return _firestore.collection('users').doc(_uid).collection('folders');
   }
 
   // Memeriksa Firebase Authentication dan custom claims.
@@ -97,17 +126,8 @@ class FileService {
       debugPrint('Firebase role: ${claims['role']}');
       debugPrint('========================================');
 
-      if (claims['role'] != 'authenticated') {
-        throw Exception(
-          'Custom claim role: authenticated belum terbaca. '
-          'Role sekarang: ${claims['role']}. '
-          'Pastikan Firebase custom claims sudah diatur '
-          'dan coba login ulang.',
-        );
-      }
-
       // Pastikan token dapat diambil.
-      final token = await user.getIdToken();
+      final token = await user.getIdToken(true);
 
       if (token == null || token.isEmpty) {
         throw Exception('Firebase ID Token tidak tersedia.');
@@ -120,13 +140,15 @@ class FileService {
 
   // Mengambil semua file.
   Future<List<DayFlowFile>> getFiles() async {
-    final snapshot = await _filesCollection
-        .orderBy('createdAt', descending: true)
-        .get();
+    final snapshot =
+        await _filesCollection.orderBy('createdAt', descending: true).get();
 
-    return snapshot.docs
+    final files = snapshot.docs
         .map((doc) => DayFlowFile.fromMap(doc.id, doc.data()))
         .toList();
+
+    files.sort(_compareFiles);
+    return files;
   }
 
   // Memantau perubahan file.
@@ -135,9 +157,83 @@ class FileService {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
+      (snapshot) {
+        final files = snapshot.docs
+            .map(
+              (doc) => DayFlowFile.fromMap(
+                doc.id,
+                doc.data(),
+              ),
+            )
+            .toList();
+
+        files.sort(_compareFiles);
+        return files;
+      },
+    );
+  }
+
+  // Menyimpan urutan file hasil drag & drop.
+  Future<void> reorderFiles(List<DayFlowFile> files) async {
+    if (files.isEmpty) return;
+
+    const chunkSize = 400;
+
+    for (var start = 0; start < files.length; start += chunkSize) {
+      var end = start + chunkSize;
+      if (end > files.length) end = files.length;
+
+      final batch = _firestore.batch();
+
+      for (var index = start; index < end; index++) {
+        batch.update(
+          _filesCollection.doc(files[index].id),
+          {
+            'order': index,
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+        );
+      }
+
+      await batch.commit();
+    }
+  }
+
+  // File yang sudah diatur manual tampil sesuai urutan. File baru (belum
+  // punya field order) tampil paling atas, lalu diurutkan dari yang terbaru.
+  static int _compareFiles(DayFlowFile a, DayFlowFile b) {
+    final aOrder = a.order;
+    final bOrder = b.order;
+
+    if (aOrder == null && bOrder == null) {
+      return b.createdAt.compareTo(a.createdAt);
+    }
+
+    if (aOrder == null) return -1;
+    if (bOrder == null) return 1;
+
+    return aOrder.compareTo(bOrder);
+  }
+
+  // Mengambil semua folder.
+  Future<List<DayFlowFolder>> getFolders() async {
+    final snapshot =
+        await _foldersCollection.orderBy('createdAt', descending: true).get();
+
+    return snapshot.docs
+        .map((doc) => DayFlowFolder.fromMap(doc.id, doc.data()))
+        .toList();
+  }
+
+  // Memantau perubahan folder.
+  Stream<List<DayFlowFolder>> watchFolders() {
+    return _foldersCollection
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(
           (snapshot) => snapshot.docs
               .map(
-                (doc) => DayFlowFile.fromMap(
+                (doc) => DayFlowFolder.fromMap(
                   doc.id,
                   doc.data(),
                 ),
@@ -146,8 +242,81 @@ class FileService {
         );
   }
 
+  // Membuat folder baru.
+  Future<DayFlowFolder> createFolder(String name) async {
+    final folderName = name.trim();
+
+    if (folderName.isEmpty) {
+      throw Exception('Nama folder wajib diisi.');
+    }
+
+    if (folderName.length > 60) {
+      throw Exception('Nama folder maksimal 60 karakter.');
+    }
+
+    final reference = _foldersCollection.doc();
+    final now = FieldValue.serverTimestamp();
+
+    await reference.set({
+      'name': folderName,
+      'createdAt': now,
+      'updatedAt': now,
+    });
+
+    return DayFlowFolder(
+      id: reference.id,
+      name: folderName,
+      createdAt: DateTime.now(),
+    );
+  }
+
+  // Mengganti nama folder.
+  Future<void> renameFolder(DayFlowFolder folder, String name) async {
+    final folderName = name.trim();
+
+    if (folderName.isEmpty) {
+      throw Exception('Nama folder wajib diisi.');
+    }
+
+    if (folderName.length > 60) {
+      throw Exception('Nama folder maksimal 60 karakter.');
+    }
+
+    await _foldersCollection.doc(folder.id).update({
+      'name': folderName,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // Menghapus folder beserta file di dalamnya.
+  Future<void> deleteFolder(DayFlowFolder folder) async {
+    await checkFirebaseToken();
+
+    final snapshot =
+        await _filesCollection.where('folderId', isEqualTo: folder.id).get();
+
+    for (final doc in snapshot.docs) {
+      final path = doc.data()['path'] as String? ?? '';
+
+      if (path.isNotEmpty) {
+        try {
+          await _supabase.storage.from(bucketName).remove([path]);
+        } catch (e) {
+          debugPrint('Gagal menghapus file folder: $e');
+        }
+      }
+
+      await doc.reference.delete();
+    }
+
+    await _foldersCollection.doc(folder.id).delete();
+  }
+
   // Upload file ke Supabase Storage.
-  Future<DayFlowFile> uploadFile(XFile file) async {
+  Future<DayFlowFile> uploadFile(
+    XFile file, {
+    String? folderId,
+  }) async {
     final uid = _uid;
 
     // Periksa token sebelum upload.
@@ -160,17 +329,18 @@ class FileService {
     }
 
     final fileId = _filesCollection.doc().id;
+    final targetFolderId = folderId?.trim() ?? '';
 
     final safeName = file.name.replaceAll(
       RegExp(r'[^a-zA-Z0-9._-]'),
       '_',
     );
 
-    final storagePath = '${uid}/${fileId}_$safeName';
+    final prefix = targetFolderId.isEmpty ? '' : '$targetFolderId/';
+    final storagePath = '$uid/$prefix${fileId}_$safeName';
 
-    final detectedMime =
-        lookupMimeType(file.name, headerBytes: bytes) ??
-            'application/octet-stream';
+    final detectedMime = lookupMimeType(file.name, headerBytes: bytes) ??
+        'application/octet-stream';
 
     var uploaded = false;
 
@@ -201,6 +371,7 @@ class FileService {
         'path': storagePath,
         'size': bytes.length,
         'mimeType': detectedMime,
+        'folderId': targetFolderId,
         'createdAt': now,
         'updatedAt': now,
       };
@@ -217,6 +388,7 @@ class FileService {
         size: bytes.length,
         mimeType: detectedMime,
         createdAt: DateTime.now(),
+        folderId: targetFolderId,
       );
     } catch (e) {
       debugPrint('Upload error: $e');
@@ -224,9 +396,7 @@ class FileService {
       // Hapus file dari Storage jika penyimpanan metadata gagal.
       if (uploaded) {
         try {
-          await _supabase.storage
-              .from(bucketName)
-              .remove([storagePath]);
+          await _supabase.storage.from(bucketName).remove([storagePath]);
         } catch (rollbackError) {
           debugPrint('Rollback error: $rollbackError');
         }
@@ -244,9 +414,7 @@ class FileService {
 
     await checkFirebaseToken();
 
-    return _supabase.storage
-        .from(bucketName)
-        .createSignedUrl(file.path, 60);
+    return _supabase.storage.from(bucketName).createSignedUrl(file.path, 60);
   }
 
   // Menghapus file dari Storage dan Firestore.
@@ -254,9 +422,7 @@ class FileService {
     await checkFirebaseToken();
 
     if (file.path.isNotEmpty) {
-      await _supabase.storage
-          .from(bucketName)
-          .remove([file.path]);
+      await _supabase.storage.from(bucketName).remove([file.path]);
     }
 
     await _filesCollection.doc(file.id).delete();

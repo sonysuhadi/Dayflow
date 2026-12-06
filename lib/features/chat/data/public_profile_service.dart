@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -62,8 +61,7 @@ class PublicProfileService {
     if (user == null) throw Exception('Kamu belum login.');
 
     final cleanName = name.trim();
-    final cleanUsername =
-        username?.trim().replaceFirst('@', '').toLowerCase();
+    final cleanUsername = username?.trim().replaceFirst('@', '').toLowerCase();
 
     final cleanPhone = phoneNumber == null || phoneNumber.trim().isEmpty
         ? null
@@ -113,9 +111,8 @@ class PublicProfileService {
     final bytes = await image.readAsBytes();
     final extension = image.name.split('.').last.toLowerCase();
 
-    final safeExtension = ['jpg', 'jpeg', 'png', 'webp'].contains(extension)
-        ? extension
-        : 'jpg';
+    final safeExtension =
+        ['jpg', 'jpeg', 'png', 'webp'].contains(extension) ? extension : 'jpg';
 
     final contentType = switch (safeExtension) {
       'jpg' || 'jpeg' => 'image/jpeg',
@@ -127,13 +124,13 @@ class PublicProfileService {
     final path = '${user.uid}/avatars/profile.$safeExtension';
 
     await _storage.from(_bucket).uploadBinary(
-      path,
-      bytes,
-      fileOptions: FileOptions(
-        upsert: true,
-        contentType: contentType,
-      ),
-    );
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            upsert: true,
+            contentType: contentType,
+          ),
+        );
 
     await _db.collection('publicProfiles').doc(user.uid).set({
       'avatarPath': path,
@@ -144,20 +141,22 @@ class PublicProfileService {
     debugPrint('AVATAR UPLOADED: $path');
   }
 
-  static Future<String?> getAvatarUrl(String path) async {
+  static String? avatarPublicUrl(String path) {
     try {
       final cleanPath = path.trim().replaceAll('\\', '/');
 
       if (cleanPath.isEmpty) return null;
 
-      final url = _storage.from(_bucket).getPublicUrl(cleanPath);
-
-      debugPrint('AVATAR URL: $url');
-
-      return url;
+      return _storage.from(_bucket).getPublicUrl(cleanPath);
     } catch (error) {
       debugPrint('GET AVATAR URL ERROR: $error');
       return null;
     }
+  }
+
+  static Future<String?> getAvatarUrl(String path) async {
+    final url = avatarPublicUrl(path);
+    debugPrint('AVATAR URL: $url');
+    return url;
   }
 }

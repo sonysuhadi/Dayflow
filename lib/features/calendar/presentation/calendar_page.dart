@@ -1,8 +1,9 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 
+import '../../../core/theme/dayflow_theme.dart';
+import '../../../core/widgets/dayflow_widgets.dart';
 import '../../tasks/data/task_service.dart';
 
 class CalendarPage extends StatefulWidget {
@@ -15,35 +16,33 @@ class CalendarPage extends StatefulWidget {
 class _CalendarPageState extends State<CalendarPage> {
   final TaskService _taskService = TaskService();
 
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _tasksStream =
+      _taskService.watchTasks();
+
   DateTime _focusedDay = DateTime.now();
   DateTime _selectedDay = DateTime.now();
 
   static const Color primary = Color(0xFF2563EB);
 
-  Color get _backgroundColor =>
-      Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF0F172A)
-          : const Color(0xFFF8FAFC);
+  Color get _backgroundColor => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF0F172A)
+      : const Color(0xFFF8FAFC);
 
-  Color get _cardColor =>
-      Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF1E293B)
-          : Colors.white;
+  Color get _cardColor => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF1E293B)
+      : Colors.white;
 
-  Color get _textColor =>
-      Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFFF1F5F9)
-          : const Color(0xFF0F172A);
+  Color get _textColor => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFFF1F5F9)
+      : const Color(0xFF0F172A);
 
-  Color get _secondaryColor =>
-      Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF94A3B8)
-          : const Color(0xFF64748B);
+  Color get _secondaryColor => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF94A3B8)
+      : const Color(0xFF64748B);
 
-  Color get _borderColor =>
-      Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFF334155)
-          : const Color(0xFFE2E8F0);
+  Color get _borderColor => Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF334155)
+      : const Color(0xFFE2E8F0);
 
   DateTime _dateOnly(DateTime date) {
     return DateTime(date.year, date.month, date.day);
@@ -95,99 +94,446 @@ class _CalendarPageState extends State<CalendarPage> {
     return '${date.day} ${_monthName(date.month)} ${date.year}';
   }
 
-  Future<void> _addTask() async {
-    final controller = TextEditingController();
+  Future<void> _addSchedule() async {
+    String title = '';
+    String type = 'Task';
+    TimeOfDay? time;
 
-    final title = await showDialog<String>(
+    const typeOptions = <(String, String, IconData)>[
+      ('Tugas', 'Task', Icons.task_alt_rounded),
+      ('Meeting', 'Meeting', Icons.groups_rounded),
+      ('Acara', 'Event', Icons.celebration_rounded),
+      ('Pribadi', 'Personal', Icons.person_rounded),
+    ];
+
+    Color typeColor(String value) {
+      switch (value) {
+        case 'Meeting':
+          return const Color(0xFF6366F1);
+        case 'Event':
+          return const Color(0xFFEC4899);
+        case 'Personal':
+          return const Color(0xFF0EA5E9);
+        default:
+          return primary;
+      }
+    }
+
+    final result = await showModalBottomSheet<bool>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: _cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Text(
-            'Tambah Tugas',
-            style: TextStyle(
-              color: _textColor,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            style: TextStyle(color: _textColor),
-            decoration: InputDecoration(
-              hintText: 'Masukkan nama tugas',
-              hintStyle: TextStyle(color: _secondaryColor),
-              filled: true,
-              fillColor: _backgroundColor,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: _borderColor),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: const Color(0xFF0F172A).withValues(alpha: 0.45),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final canSubmit = title.trim().isNotEmpty;
+            final timeLabel = time == null
+                ? 'Pilih waktu (opsional)'
+                : '${time!.hour.toString().padLeft(2, '0')}:'
+                    '${time!.minute.toString().padLeft(2, '0')}';
+
+            return Container(
+              decoration: const BoxDecoration(
+                color: DayFlowColors.surface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: _borderColor),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: primary),
-              ),
-            ),
-            onSubmitted: (value) {
-              Navigator.pop(dialogContext, value.trim());
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(
-                'Batal',
-                style: TextStyle(color: _secondaryColor),
-              ),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  10,
+                  20,
+                  20 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: DayFlowColors.border,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            gradient: DayFlowGradients.soft,
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color:
+                                  DayFlowColors.primary.withValues(alpha: 0.12),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.event_available_rounded,
+                            color: DayFlowColors.primary,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 13),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Tambah jadwal',
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.5,
+                                  color: DayFlowColors.ink,
+                                ),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'Tugas, meeting, atau acara di tanggal ini.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  height: 1.4,
+                                  color: DayFlowColors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          onTap: () => Navigator.pop(sheetContext),
+                          borderRadius: BorderRadius.circular(99),
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: const BoxDecoration(
+                              color: DayFlowColors.surfaceMuted,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: DayFlowColors.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: DayFlowColors.surfaceMuted,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_today_rounded,
+                            size: 15,
+                            color: DayFlowColors.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatDate(_selectedDay),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: DayFlowColors.ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'JENIS JADWAL',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                        color: DayFlowColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: typeOptions.map((option) {
+                        final selected = type == option.$2;
+                        final color = typeColor(option.$2);
+
+                        return InkWell(
+                          onTap: () => setSheetState(() => type = option.$2),
+                          borderRadius: BorderRadius.circular(99),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? color.withValues(alpha: 0.12)
+                                  : DayFlowColors.surfaceMuted,
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(
+                                color: selected
+                                    ? color.withValues(alpha: 0.55)
+                                    : Colors.transparent,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  option.$3,
+                                  size: 15,
+                                  color: selected ? color : DayFlowColors.muted,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  option.$1,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        selected ? color : DayFlowColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'NAMA JADWAL',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                        color: DayFlowColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    TextField(
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.sentences,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (value) => setSheetState(() => title = value),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: DayFlowColors.ink,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'Contoh: Meeting desain mingguan',
+                        hintStyle: const TextStyle(
+                          color: DayFlowColors.muted,
+                          fontSize: 13,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.edit_calendar_rounded,
+                          color: DayFlowColors.muted,
+                          size: 20,
+                        ),
+                        filled: true,
+                        fillColor: DayFlowColors.surfaceMuted,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 16,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(
+                            color: DayFlowColors.primary,
+                            width: 1.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'WAKTU',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                        color: DayFlowColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () async {
+                              final picked = await showTimePicker(
+                                context: sheetContext,
+                                initialTime:
+                                    time ?? const TimeOfDay(hour: 9, minute: 0),
+                              );
+
+                              if (picked != null && sheetContext.mounted) {
+                                setSheetState(() => time = picked);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 16,
+                              ),
+                              decoration: BoxDecoration(
+                                color: DayFlowColors.surfaceMuted,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.schedule_rounded,
+                                    color: DayFlowColors.muted,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      timeLabel,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: time == null
+                                            ? DayFlowColors.muted
+                                            : DayFlowColors.ink,
+                                        fontWeight: time == null
+                                            ? FontWeight.w500
+                                            : FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (time != null) ...[
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: () => setSheetState(() => time = null),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              width: 46,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: DayFlowColors.surfaceMuted,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: DayFlowColors.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        SizedBox(
+                          height: 52,
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(sheetContext),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: DayFlowColors.muted,
+                              side: const BorderSide(
+                                color: DayFlowColors.border,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                              ),
+                            ),
+                            child: const Text(
+                              'Batal',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: DayFlowGradientButton(
+                            label: 'Simpan jadwal',
+                            icon: Icons.check_rounded,
+                            height: 52,
+                            onPressed: canSubmit
+                                ? () => Navigator.pop(sheetContext, true)
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  controller.text.trim(),
-                );
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
+            );
+          },
         );
       },
     );
 
-    controller.dispose();
+    if (result != true || !mounted) return;
 
-    if (title == null || title.trim().isEmpty) return;
+    final due = DateTime(
+      _selectedDay.year,
+      _selectedDay.month,
+      _selectedDay.day,
+      time?.hour ?? 0,
+      time?.minute ?? 0,
+    );
 
     try {
       await _taskService.addTask(
         title: title,
-        category: 'Personal',
+        category: type,
         priority: 'Medium',
-        dueDate: _selectedDay,
+        dueDate: due,
       );
 
       if (!mounted) return;
 
-      _showMessage('Tugas berhasil ditambahkan');
+      _showMessage('Jadwal berhasil ditambahkan');
     } catch (e) {
       if (!mounted) return;
 
       _showMessage(
-        'Gagal menambahkan tugas: $e',
+        'Gagal menambahkan jadwal: $e',
         isError: true,
       );
     }
@@ -235,7 +581,7 @@ class _CalendarPageState extends State<CalendarPage> {
       backgroundColor: _backgroundColor,
       body: SafeArea(
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _taskService.watchTasks(),
+          stream: _tasksStream,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Center(
@@ -258,20 +604,21 @@ class _CalendarPageState extends State<CalendarPage> {
 
             final groupedTasks = _groupTasks(snapshot.data!.docs);
 
-            final selectedTasks =
-                groupedTasks[_dateOnly(_selectedDay)] ?? [];
+            final selectedTasks = groupedTasks[_dateOnly(_selectedDay)] ?? [];
 
             final totalTasks = snapshot.data!.docs.length;
 
-            final completedTasks = snapshot.data!.docs.where(
-              (document) => document.data()['isCompleted'] == true,
-            ).length;
+            final completedTasks = snapshot.data!.docs
+                .where(
+                  (document) => document.data()['isCompleted'] == true,
+                )
+                .length;
 
             return CustomScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 130),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       _buildHeader(),
@@ -301,48 +648,24 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Widget _buildHeader() {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Calendar',
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.8,
-                  color: _textColor,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                'Atur dan pantau jadwal tugas kamu.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: _secondaryColor,
-                ),
-              ),
-            ],
+    return DayFlowPageHeader(
+      title: 'Kalender',
+      subtitle: 'Atur tugas, meeting, dan acara kamu.',
+      trailing: IconButton(
+        onPressed: _goToToday,
+        tooltip: 'Kembali ke hari ini',
+        style: IconButton.styleFrom(
+          backgroundColor: _cardColor,
+          side: BorderSide(color: _borderColor),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
-        IconButton(
-          onPressed: _goToToday,
-          tooltip: 'Kembali ke hari ini',
-          style: IconButton.styleFrom(
-            backgroundColor: _cardColor,
-            side: BorderSide(color: _borderColor),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-          icon: const Icon(
-            Icons.today_rounded,
-            color: primary,
-          ),
+        icon: const Icon(
+          Icons.today_rounded,
+          color: DayFlowColors.primary,
         ),
-      ],
+      ),
     );
   }
 
@@ -351,89 +674,156 @@ class _CalendarPageState extends State<CalendarPage> {
     int completedTasks,
   ) {
     final pendingTasks = totalTasks - completedTasks;
+    final progress = totalTasks == 0 ? 0.0 : completedTasks / totalTasks;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF2563EB),
-            Color(0xFF1D4ED8),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.18),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        gradient: DayFlowGradients.primary,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: DayFlowShadows.primary,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.calendar_month_rounded,
-                color: Colors.white,
-                size: 22,
+          Positioned(
+            right: -46,
+            top: -60,
+            child: Container(
+              width: 160,
+              height: 160,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.12),
               ),
-              const SizedBox(width: 9),
-              Text(
-                'Task Overview',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Text(
-            '$totalTasks',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -1,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Total tugas kamu',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: 12,
+          Positioned(
+            left: -50,
+            bottom: -70,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: DayFlowColors.lavender.withValues(alpha: 0.22),
+              ),
             ),
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: _overviewItem(
-                  Icons.check_circle_rounded,
-                  '$completedTasks',
-                  'Selesai',
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.20),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.calendar_month_rounded,
+                        color: Colors.white,
+                        size: 17,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Ringkasan Jadwal',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(
+                          DayFlowRadii.pill,
+                        ),
+                      ),
+                      child: Text(
+                        '$completedTasks/$totalTasks done',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              Container(
-                width: 1,
-                height: 35,
-                color: Colors.white.withValues(alpha: 0.25),
-              ),
-              Expanded(
-                child: _overviewItem(
-                  Icons.pending_actions_rounded,
-                  '$pendingTasks',
-                  'Belum selesai',
+                const SizedBox(height: 18),
+                Text(
+                  '$totalTasks',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 36,
+                    height: 1,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.2,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 5),
+                Text(
+                  'Total jadwal kamu',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                DayFlowProgressBar(
+                  value: progress,
+                  height: 8,
+                  gradient: const LinearGradient(
+                    colors: [
+                      Colors.white,
+                      Color(0xFFE9D5FF),
+                      Color(0xFFC4B5FD),
+                    ],
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                  ),
+                  trackColor: Colors.white.withValues(alpha: 0.18),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _overviewItem(
+                        Icons.check_circle_rounded,
+                        '$completedTasks',
+                        'Selesai',
+                      ),
+                    ),
+                    Container(
+                      width: 1,
+                      height: 35,
+                      color: Colors.white.withValues(alpha: 0.22),
+                    ),
+                    Expanded(
+                      child: _overviewItem(
+                        Icons.pending_actions_rounded,
+                        '$pendingTasks',
+                        'Belum selesai',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -449,7 +839,7 @@ class _CalendarPageState extends State<CalendarPage> {
       children: [
         Icon(
           icon,
-          color: Colors.white.withValues(alpha: 0.9),
+          color: Colors.white.withValues(alpha: 0.85),
           size: 22,
         ),
         const SizedBox(width: 9),
@@ -588,7 +978,7 @@ class _CalendarPageState extends State<CalendarPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Daftar Tugas',
+                'Daftar Jadwal',
                 style: TextStyle(
                   color: _textColor,
                   fontSize: 19,
@@ -616,7 +1006,7 @@ class _CalendarPageState extends State<CalendarPage> {
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
-            '$taskCount tugas',
+            '$taskCount jadwal',
             style: const TextStyle(
               color: primary,
               fontWeight: FontWeight.w700,
@@ -626,7 +1016,7 @@ class _CalendarPageState extends State<CalendarPage> {
         ),
         const SizedBox(width: 10),
         FilledButton.icon(
-          onPressed: _addTask,
+          onPressed: _addSchedule,
           icon: const Icon(Icons.add_rounded, size: 17),
           label: const Text('Tambah'),
           style: FilledButton.styleFrom(
@@ -650,6 +1040,15 @@ class _CalendarPageState extends State<CalendarPage> {
     final title = task['title']?.toString() ?? 'Tanpa judul';
     final category = task['category']?.toString() ?? 'Personal';
     final priority = task['priority']?.toString() ?? 'Medium';
+
+    final dueTimestamp = task['dueDate'];
+    final dueDate = dueTimestamp is Timestamp ? dueTimestamp.toDate() : null;
+    final hasTime =
+        dueDate != null && (dueDate.hour != 0 || dueDate.minute != 0);
+    final timeLabel = hasTime
+        ? '${dueDate.hour.toString().padLeft(2, '0')}:'
+            '${dueDate.minute.toString().padLeft(2, '0')}'
+        : null;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 11),
@@ -690,9 +1089,7 @@ class _CalendarPageState extends State<CalendarPage> {
                     color: _textColor,
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    decoration: completed
-                        ? TextDecoration.lineThrough
-                        : null,
+                    decoration: completed ? TextDecoration.lineThrough : null,
                     decorationColor: _secondaryColor,
                   ),
                 ),
@@ -702,17 +1099,23 @@ class _CalendarPageState extends State<CalendarPage> {
                   runSpacing: 5,
                   children: [
                     _taskTag(
-                      category,
-                      const Color(0xFF2563EB),
+                      _categoryLabel(category),
+                      _categoryColor(category),
                     ),
-                    _taskTag(
-                      priority,
-                      priority.toLowerCase() == 'high'
-                          ? const Color(0xFFEF4444)
-                          : priority.toLowerCase() == 'low'
-                              ? const Color(0xFF16A34A)
-                              : const Color(0xFFF59E0B),
-                    ),
+                    if (timeLabel != null)
+                      _taskTag(
+                        timeLabel,
+                        const Color(0xFF0EA5E9),
+                      )
+                    else
+                      _taskTag(
+                        priority,
+                        priority.toLowerCase() == 'high'
+                            ? const Color(0xFFEF4444)
+                            : priority.toLowerCase() == 'low'
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFFF59E0B),
+                      ),
                   ],
                 ),
               ],
@@ -720,15 +1123,47 @@ class _CalendarPageState extends State<CalendarPage> {
           ),
           const SizedBox(width: 8),
           Icon(
-            completed
-                ? Icons.check_rounded
-                : Icons.arrow_forward_ios_rounded,
+            completed ? Icons.check_rounded : Icons.arrow_forward_ios_rounded,
             size: 15,
             color: _secondaryColor,
           ),
         ],
       ),
     );
+  }
+
+  String _categoryLabel(String value) {
+    switch (value) {
+      case 'Task':
+        return 'Tugas';
+      case 'Event':
+        return 'Acara';
+      case 'Personal':
+        return 'Pribadi';
+      case 'Academic':
+        return 'Akademik';
+      case 'Work':
+        return 'Kerja';
+      case 'Other':
+        return 'Lainnya';
+      default:
+        return value;
+    }
+  }
+
+  Color _categoryColor(String value) {
+    switch (value) {
+      case 'Meeting':
+        return const Color(0xFF6366F1);
+      case 'Event':
+        return const Color(0xFFEC4899);
+      case 'Personal':
+        return const Color(0xFF0EA5E9);
+      case 'Academic':
+        return const Color(0xFF16A34A);
+      default:
+        return primary;
+    }
   }
 
   Widget _taskTag(String label, Color color) {
@@ -781,7 +1216,7 @@ class _CalendarPageState extends State<CalendarPage> {
           ),
           const SizedBox(height: 15),
           Text(
-            'Belum ada tugas',
+            'Belum ada jadwal',
             style: TextStyle(
               color: _textColor,
               fontSize: 15,
@@ -790,7 +1225,8 @@ class _CalendarPageState extends State<CalendarPage> {
           ),
           const SizedBox(height: 7),
           Text(
-            'Tidak ada tugas pada tanggal ini.\nTambahkan tugas baru untuk mengatur jadwalmu.',
+            'Tidak ada jadwal pada tanggal ini.\n'
+            'Tambahkan tugas, meeting, atau acara baru.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: _secondaryColor,
@@ -800,9 +1236,9 @@ class _CalendarPageState extends State<CalendarPage> {
           ),
           const SizedBox(height: 18),
           OutlinedButton.icon(
-            onPressed: _addTask,
+            onPressed: _addSchedule,
             icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('Tambah Tugas'),
+            label: const Text('Tambah Jadwal'),
             style: OutlinedButton.styleFrom(
               foregroundColor: primary,
               side: const BorderSide(color: primary),
