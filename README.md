@@ -1,118 +1,233 @@
 # DayFlow
 
-DayFlow adalah aplikasi produktivitas dan kolaborasi berbasis Flutter untuk Android.
+### Your Workspace, Organized in One Place.
 
-## Status implementasi
+**DayFlow** is a cross-platform productivity and collaboration application designed to help students, professionals, and teams manage their daily activities in one integrated digital workspace.
 
-Tahap 1–2 (fondasi Firebase dan autentikasi):
-- Firebase Core initialization.
-- Firebase Authentication: register, login, logout, dan reset password.
-- Pembuatan profil pengguna pada Cloud Firestore.
-- Auth gate untuk menjaga halaman aplikasi berdasarkan status login.
-- Profil membaca identitas dari akun Firebase.
+Built with Flutter, Firebase, and Supabase, DayFlow combines task management, calendar scheduling, file sharing, and real-time communication in a single mobile application.
 
-Modul task, kalender, FileVault, workspace, chat, dan notifikasi masih dalam tahap berikutnya. Beberapa layar lama masih berisi data contoh dan belum boleh dianggap tersimpan ke cloud.
+\<p align="center">
+&#x20; \<img src="dayflow_logo.jpg" width="110" alt="DayFlow Logo">
+\</p>
 
-## Persiapan Windows + VS Code
+\<p align="center">
+&#x20; \<strong>Cross-Platform Mobile Application\</strong>\<br>
+&#x20; Android \&nbsp;•\&nbsp; iOS
+\</p>
 
-Pastikan Flutter, Android SDK, dan Android toolchain sudah terpasang:
+---
 
-```powershell
-flutter doctor
+## Project Overview
+
+DayFlow is developed to provide a centralized workspace where users can organize personal activities and collaborate with other people.
+
+The application focuses on usability, cloud-based data management, authentication, and collaborative features.
+
+This project demonstrates the implementation of modern mobile application development, backend integration, cloud storage, and cross-platform deployment.
+
+## Application Features
+
+| Feature            | Description                                                          |
+| ------------------ | -------------------------------------------------------------------- |
+| Authentication     | Secure user authentication with Google Sign-In.                      |
+| Task Management    | Create, organize, and manage daily tasks.                            |
+| Calendar           | Organize schedules and view activities through a calendar interface. |
+| Personal Workspace | Manage personal files and activities.                                |
+| Shared Workspace   | Share files and collaborate with other members.                      |
+| Private Chat       | One-to-one communication between users.                              |
+| Group Chat         | Group communication for collaborative activities.                    |
+| File Management    | Upload, access, and share documents.                                 |
+| User Profiles      | Manage user profile information.                                     |
+| Invitation System  | Invite other users using invitation codes and links.                 |
+
+## Technology Stack
+
+### Mobile Development
+
+- **Flutter** — Cross-platform mobile application development.
+- **Dart** — Primary programming language.
+- **Material Design** — Mobile user interface components.
+
+### Backend & Cloud Services
+
+- **Firebase Authentication** — User authentication and Google Sign-In.
+- **Cloud Firestore** — Cloud-based database for application data.
+- **Supabase Storage** — File storage and management.
+- **Firebase JWT Integration** — Authentication token integration for protected storage access.
+
+### Development Tools
+
+- **Visual Studio Code** — Development environment.
+- **Android SDK** — Android application build tools.
+- **Git & GitHub** — Version control and source code management.
+- **FlutterFire CLI** — Firebase configuration for Flutter.
+
+## System Architecture
+
+DayFlow uses a cloud-integrated architecture with Flutter as the client application and Firebase and Supabase as backend services.
+
+```text
+              DAYFLOW MOBILE APP
+                     |
+              Flutter / Dart
+                     |
+          +----------+----------+
+          |                     |
+    Firebase Services      Supabase
+          |                     |
+    +-----+------+          Storage
+    |            |             |
+ Firebase     Cloud         File Upload
+   Auth      Firestore      & Management
+    |            |
+ Google       Application
+ Sign-In         Data
 ```
 
-Buka terminal pada folder project, kemudian jalankan:
+### Architecture Components
 
-```powershell
-flutter create --org com.sonysuhadi --project-name dayflow .
+| Component        | Responsibility                                                             |
+| ---------------- | -------------------------------------------------------------------------- |
+| Flutter          | Mobile application interface and application logic.                        |
+| Firebase Auth    | Authentication and user identity management.                               |
+| Cloud Firestore  | Stores user profiles, tasks, chat data, and workspace information.         |
+| Supabase Storage | Stores uploaded documents and shared files.                                |
+| JWT              | Provides authenticated access between Firebase users and Supabase Storage. |
+
+## Application Screens
+
+The application is organized into several main functional areas:
+
+- Authentication and user onboarding.
+- Home and productivity dashboard.
+- Task management.
+- Calendar and scheduling.
+- Personal and shared file workspace.
+- Private and group messaging.
+- User profile and account settings.
+
+> Screenshots can be added here to document the application's actual UI and development progress.
+
+## Installation
+
+### Requirements
+
+- Flutter SDK
+- Dart SDK
+- Android Studio or Visual Studio Code
+- Firebase project configuration
+
+### Run Locally
+
+Clone the repository containing the Flutter source code:
+
+```bash
+git clone https://github.com/sonysuhadi/Dayflow.git
+cd Dayflow
+```
+
+Install dependencies:
+
+```bash
 flutter pub get
 ```
 
-Jika folder `android/` sudah ada dan kamu tidak ingin membuat ulang konfigurasi platform, jangan jalankan `flutter create .` lagi. Lanjutkan ke langkah Firebase.
+Run the application:
 
-## Konfigurasi Firebase (wajib sebelum run)
-
-1. Buka https://console.firebase.google.com/ dan buat project bernama DayFlow.
-2. Tambahkan aplikasi Android dengan package name `com.sonysuhadi.dayflow`.
-3. Pada Firebase Console → Authentication → Sign-in method, aktifkan **Email/Password**.
-4. Pada Firestore Database, buat database (mulai dengan production mode).
-5. Install Firebase CLI dan login:
-
-```powershell
-npm install -g firebase-tools
-firebase login
-```
-
-6. Aktifkan FlutterFire CLI:
-
-```powershell
-dart pub global activate flutterfire_cli
-```
-
-7. Dari root project jalankan:
-
-```powershell
-flutterfire configure --project=ID_PROJECT_FIREBASE
-```
-
-Pilih Android dan project Firebase yang baru dibuat. Perintah ini akan mengganti `lib/firebase_options.dart` sementara dengan konfigurasi project yang benar.
-
-8. Deploy Firestore Rules dari root project (pastikan Firebase CLI sedang memakai project yang benar):
-
-```powershell
-firebase use ID_PROJECT_FIREBASE
-firebase deploy --only firestore:rules
-```
-
-File rules ada di `firebase/firestore.rules`. Untuk deployment CLI, buat `firebase.json` dengan konfigurasi Firestore atau gunakan Firebase Console → Firestore → Rules dan salin rules tersebut. Jangan membuka akses database untuk semua pengguna.
-
-9. Jalankan aplikasi:
-
-```powershell
-flutter clean
-flutter pub get
+```bash
 flutter run
 ```
 
-## Pengujian tahap 1–2
+Build Android APK:
 
-1. Buat akun baru dari halaman Daftar.
-2. Periksa Firebase Console → Authentication → Users, pastikan akun tercatat.
-3. Periksa Firestore → `users/{uid}`, pastikan profil dibuat.
-4. Tutup dan buka kembali aplikasi; akun harus tetap login.
-5. Buka Profile dan lakukan Sign out.
-6. Login kembali menggunakan akun yang sama.
-7. Uji Lupa password dengan alamat email yang valid.
-
-## Struktur penting
-
-```text
-lib/
-  main.dart
-  app.dart
-  firebase_options.dart
-  core/
-    auth/auth_gate.dart
-    theme/app_theme.dart
-    widgets/
-  features/
-    auth/data/auth_service.dart
-    auth/presentation/auth_page.dart
-    dashboard/
-    tasks/
-    calendar/
-    files/
-    chat/
-    workspace/
-    profile/
-firebase/
-  firestore.rules
-  storage.rules
+```bash
+flutter build apk --release
 ```
 
-## Keamanan
+Build Android App Bundle:
 
-- Jangan menaruh service-account private key di aplikasi Flutter.
-- `firebase_options.dart` berisi konfigurasi client Firebase, bukan service-account private key. Jangan pernah memasukkan credential Admin SDK ke aplikasi.
-- Rules saat ini hanya fondasi profil pengguna. Rules untuk task, file, workspace, dan chat akan ditambahkan dan diuji per modul.
-- Sebelum APK dibagikan, uji rules dengan Firebase Emulator Suite dan dua akun berbeda.
+```bash
+flutter build appbundle --release
+```
+
+> Firebase configuration and required environment settings must be configured before running the application.
+
+## Download Application
+
+| Platform | Distribution                                                                           |
+| -------- | -------------------------------------------------------------------------------------- |
+| Android  | [Download APK](https://drive.google.com/file/d/12wCaxSXZwm9K4DF-rG7TBbB-kXhNQI2T/view) |
+| iOS      | [Download IPA](https://drive.google.com/file/d/1rBWTSfExjpCDqx4fk877n2M1oSOzC9_2/view) |
+
+**iOS Note:** IPA installation requires a compatible signing and sideloading method. Direct installation through Safari is not supported in the same way as Android APK installation.
+
+## Project Structure
+
+### Download Website Repository
+
+```text
+dayflow-download/
+├── index.html
+├── dayflow_logo.jpg
+└── README.md
+```
+
+### Mobile Application Repository
+
+```text
+Dayflow/
+├── android/
+├── ios/
+├── lib/
+│   ├── features/
+│   ├── core/
+│   ├── shared/
+│   └── main.dart
+├── assets/
+├── test/
+├── pubspec.yaml
+└── README.md
+```
+
+*The mobile application structure above is a conceptual overview; actual folders depend on the current source code.*
+
+## Development Highlights
+
+This project involves practical implementation of:
+
+- Cross-platform mobile development using Flutter and Dart.
+- Third-party authentication integration.
+- Cloud database integration.
+- Cloud file storage and access policies.
+- JWT-based authentication between backend services.
+- Real-time collaborative application features.
+- Responsive mobile UI development.
+- Android APK and iOS IPA build and distribution.
+
+## Future Development
+
+Potential improvements for future releases include:
+
+- Push notifications.
+- Improved offline support.
+- Enhanced workspace collaboration.
+- Application performance optimization.
+- Automated testing and CI/CD pipeline.
+
+## Developer
+
+**Sony Kurniawan Suhadi**
+
+Computer Engineering | Mobile Application Development | IoT & Software Development
+
+GitHub: [@sonysuhadi](https://github.com/sonysuhadi)
+
+Project Repository: [DayFlow](https://github.com/sonysuhadi/Dayflow)
+
+Download Website: [DayFlow Download](https://sonysuhadi.github.io/dayflow-download/)
+
+---
+
+\<p align="center">   \<strong>DayFlow\</strong>\<br>   Built to make everyday work more organized. \</p>
+
+\<p align="center">   © 2026 DayFlow. All rights reserved. \</p>
