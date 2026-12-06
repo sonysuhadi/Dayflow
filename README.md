@@ -226,8 +226,8 @@ Project Repository: [DayFlow](https://github.com/sonysuhadi/Dayflow)
 
 Download Website: [DayFlow Download](https://sonysuhadi.github.io/dayflow-download/)
 
----
 
-\<p align="center">   \<strong>DayFlow\</strong>\<br>   Built to make everyday work more organized. \</p>
 
-\<p align="center">   © 2026 DayFlow. All rights reserved. \</p>
+
+
+© 2026 DayFlow. All rights reserved. 
